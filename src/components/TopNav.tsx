@@ -1,12 +1,8 @@
 import React from 'react';
-import { ParticleMorphMode, MORPH_MODE_LABELS } from '../utils/profileAndPrompt';
 
 interface TopNavProps {
   activeStage: 0 | 1 | 2 | 3;
   onSelectStage: (stage: 0 | 1 | 2 | 3) => void;
-  currentMode: ParticleMorphMode;
-  isManualMode: boolean;
-  onCycleMode: () => void;
 }
 
 const NAV_ITEMS: Array<{ stage: 0 | 1 | 2 | 3; code: string; label: string }> = [
@@ -19,9 +15,6 @@ const NAV_ITEMS: Array<{ stage: 0 | 1 | 2 | 3; code: string; label: string }> = 
 export const TopNav: React.FC<TopNavProps> = ({
   activeStage,
   onSelectStage,
-  currentMode,
-  isManualMode,
-  onCycleMode,
 }) => {
   return (
     <header
@@ -76,15 +69,6 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <button
-            type="button"
-            onClick={onCycleMode}
-            title="Cycle 3D particle form (follows scroll by default)"
-            className="font-mono-swiss cursor-pointer border border-[#111110]/22 bg-[#f4f1ea] px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-[#111110] transition-colors hover:border-[#d9381e] hover:text-[#d9381e]"
-          >
-            {MORPH_MODE_LABELS[currentMode]}
-            {isManualMode ? ' *' : ''}
-          </button>
           <a
             href="/login"
             className="font-mono-swiss border border-[#111110] bg-[#111110] px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-[#f4f1ea] transition-colors hover:border-[#d9381e] hover:bg-[#d9381e]"

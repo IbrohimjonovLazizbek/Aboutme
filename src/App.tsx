@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ALL_MORPH_MODES,
   computeScrollCameraPose,
-  ParticleMorphMode,
   PROFILE,
-  STAGE_DEFAULT_MODES,
 } from './utils/profileAndPrompt';
 import { TopNav } from './components/TopNav';
 import { ParticleSelfCanvas } from './components/ParticleSelfCanvas';
@@ -14,24 +11,13 @@ export default function App() {
   const activeStageRef = useRef<0 | 1 | 2 | 3>(0);
 
   const [activeStage, setActiveStage] = useState<0 | 1 | 2 | 3>(0);
-  const [manualMode, setManualMode] = useState<ParticleMorphMode | null>(null);
-
-  const activeMode: ParticleMorphMode = manualMode ?? STAGE_DEFAULT_MODES[activeStage];
-
-  const cycleMode = useCallback(() => {
-    setManualMode((prev) => {
-      const current = prev ?? STAGE_DEFAULT_MODES[activeStageRef.current];
-      const idx = ALL_MORPH_MODES.indexOf(current);
-      return ALL_MORPH_MODES[(idx + 1) % ALL_MORPH_MODES.length];
-    });
-  }, []);
 
   const jumpToStage = useCallback((stage: 0 | 1 | 2 | 3) => {
     const targets: Record<0 | 1 | 2 | 3, number> = {
       0: 0,
-      1: 0.36,
-      2: 0.62,
-      3: 0.90,
+      1: 0.34,
+      2: 0.67,
+      3: 1.0,
     };
     const track = document.getElementById('particle-self-stage-track');
     if (track) {
@@ -41,7 +27,6 @@ export default function App() {
         behavior: 'smooth',
       });
     }
-    setManualMode(null);
   }, []);
 
   // Zero-rerender scroll sync: updates ref inside rAF, only triggers React state on stage change (max 4 renders)
@@ -68,7 +53,6 @@ export default function App() {
       if (nextStage !== activeStageRef.current) {
         activeStageRef.current = nextStage;
         setActiveStage(nextStage);
-        setManualMode(null);
       }
       ticking = false;
     };
@@ -95,9 +79,6 @@ export default function App() {
       <TopNav
         activeStage={activeStage}
         onSelectStage={jumpToStage}
-        currentMode={activeMode}
-        isManualMode={manualMode !== null}
-        onCycleMode={cycleMode}
       />
 
       <main>
@@ -105,7 +86,7 @@ export default function App() {
           <div className="sticky top-0 h-screen h-[100dvh] w-full overflow-hidden bg-[#f4f1ea]">
             {/* Full-screen GPU Ink Particle Canvas directly on Swiss stone paper */}
             <div className="absolute inset-0 z-10">
-              <ParticleSelfCanvas scrollProgressRef={scrollProgressRef} activeMode={activeMode} />
+              <ParticleSelfCanvas scrollProgressRef={scrollProgressRef} />
             </div>
 
             {/* Subtle top paper scrim so stage 0 headline stays crisp */}
@@ -353,7 +334,7 @@ export default function App() {
               aria-hidden="true"
             >
               <span>0{activeStage + 1} / 04</span>
-              <span>{activeMode.toUpperCase()}</span>
+              <span>NEURAL</span>
             </div>
           </div>
         </div>
