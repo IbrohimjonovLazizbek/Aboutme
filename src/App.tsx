@@ -13,40 +13,34 @@ export default function App() {
   const [activeStage, setActiveStage] = useState<0 | 1 | 2 | 3>(0);
 
   const jumpToStage = useCallback((stage: 0 | 1 | 2 | 3) => {
-    const targets: Record<0 | 1 | 2 | 3, number> = {
-      0: 0,
-      1: 0.34,
-      2: 0.67,
-      3: 1.0,
-    };
-    const track = document.getElementById('particle-self-stage-track');
-    if (track) {
-      const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
-      window.scrollTo({
-        top: track.offsetTop + targets[stage] * scrollable,
-        behavior: 'smooth',
-      });
+    const el = document.getElementById(`stage-${stage}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
 
   // Zero-rerender scroll sync: updates ref inside rAF, only triggers React state on stage change (max 4 renders)
   useEffect(() => {
     let ticking = false;
-    let trackEl = document.getElementById('particle-self-stage-track');
-    let cachedTop = trackEl ? trackEl.offsetTop : 0;
-    let cachedDist = trackEl ? Math.max(1, trackEl.offsetHeight - window.innerHeight) : 1;
+    let maxScroll = 1;
 
     const measure = () => {
-      trackEl = document.getElementById('particle-self-stage-track');
-      if (trackEl) {
-        cachedTop = trackEl.offsetTop;
-        cachedDist = Math.max(1, trackEl.offsetHeight - window.innerHeight);
-      }
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    };
+
+    const revealPassedElements = () => {
+      const vh = window.innerHeight || 800;
+      document.querySelectorAll<HTMLElement>('[data-rise]:not(.is-visible)').forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.94) {
+          el.classList.add('is-visible');
+        }
+      });
     };
 
     const sync = () => {
       const y = window.scrollY || window.pageYOffset || 0;
-      const p = Math.min(1, Math.max(0, (y - cachedTop) / cachedDist));
+      const p = Math.min(1, Math.max(0, y / maxScroll));
       scrollProgressRef.current = p;
 
       const nextStage = computeScrollCameraPose(p).activeStage;
@@ -54,6 +48,7 @@ export default function App() {
         activeStageRef.current = nextStage;
         setActiveStage(nextStage);
       }
+      revealPassedElements();
       ticking = false;
     };
 
@@ -74,271 +69,282 @@ export default function App() {
     };
   }, []);
 
+  // Reveal scroll-rising panels smoothly when scrolled up into view
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-rise]'));
+    if (els.length === 0) return;
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+      els.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -6% 0px' }
+    );
+
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div id="stage-top" data-active-stage={activeStage} className="min-h-screen bg-[#f4f1ea] text-[#111110]">
-      <TopNav
-        activeStage={activeStage}
-        onSelectStage={jumpToStage}
-      />
+      <TopNav activeStage={activeStage} onSelectStage={jumpToStage} />
 
-      <main>
-        <div id="particle-self-stage-track" className="relative h-[420vh] w-full">
-          <div className="sticky top-0 h-screen h-[100dvh] w-full overflow-hidden bg-[#f4f1ea]">
-            {/* Full-screen GPU Ink Particle Canvas directly on Swiss stone paper */}
-            <div className="absolute inset-0 z-10">
-              <ParticleSelfCanvas scrollProgressRef={scrollProgressRef} />
-            </div>
+      {/* Fixed full-viewport GPU Neural ink-particle background */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#f4f1ea]">
+        <ParticleSelfCanvas scrollProgressRef={scrollProgressRef} />
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-56"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(244,241,234,0.92) 0%, rgba(244,241,234,0.55) 62%, transparent 100%)',
+          }}
+          aria-hidden="true"
+        />
+      </div>
 
-            {/* Subtle top paper scrim so stage 0 headline stays crisp */}
-            <div
-              className="pointer-events-none absolute inset-x-0 top-0 z-15 h-56"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(244,241,234,0.92) 0%, rgba(244,241,234,0.55) 62%, transparent 100%)',
-              }}
-              aria-hidden="true"
-            />
+      {/* Normal vertical document flow so cards scroll naturally upward from below */}
+      <main className="relative z-10">
+        {/* STAGE 01: INTRO */}
+        <section
+          id="stage-0"
+          className="mx-auto flex min-h-screen min-h-[100dvh] max-w-[1280px] flex-col justify-between px-4 pt-20 pb-10 sm:px-6 sm:pt-22 sm:pb-12"
+        >
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
+              {PROFILE.eyebrow}
+            </p>
+            <h1 className="mt-2.5 text-[clamp(2.25rem,6vw,4.75rem)] font-extrabold leading-[0.98] tracking-[-0.04em] text-[#111110]">
+              {PROFILE.displayFirst}{' '}
+              <span className="text-[#d9381e]">{PROFILE.displayLast}</span>
+            </h1>
+          </div>
 
-            {/* Stage Overlay Container */}
-            <div className="pointer-events-none relative z-20 mx-auto flex h-full w-full max-w-[1280px] flex-col px-4 pt-20 pb-6 sm:px-6 sm:pt-22 sm:pb-8">
-              {/* STAGE 01: INTRO */}
-              {activeStage === 0 && (
-                <section key="stage-0" className="stage-enter flex h-full flex-col justify-between">
-                  <div className="mx-auto max-w-3xl text-center">
-                    <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
-                      {PROFILE.eyebrow}
-                    </p>
-                    <h1 className="mt-2.5 text-[clamp(2.25rem,6vw,4.75rem)] font-extrabold leading-[0.98] tracking-[-0.04em] text-[#111110]">
-                      {PROFILE.displayFirst}{' '}
-                      <span className="text-[#d9381e]">{PROFILE.displayLast}</span>
-                    </h1>
-                  </div>
-
-                  <div className="pointer-events-auto mx-auto flex justify-center text-center">
-                    <div className="swiss-panel flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => jumpToStage(1)}
-                        className="font-mono-swiss cursor-pointer text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#111110] transition-colors hover:text-[#d9381e]"
-                      >
-                        01 → 04 Scroll to explore ↓
-                      </button>
-                      <span className="hidden text-[#111110]/25 sm:inline" aria-hidden="true">·</span>
-                      <a
-                        href="/"
-                        className="font-mono-swiss text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#4a4742] transition-colors hover:text-[#d9381e]"
-                      >
-                        Globe View ←
-                      </a>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* STAGE 02: TIMELINE */}
-              {activeStage === 1 && (
-                <section
-                  key="stage-1"
-                  className="stage-enter mt-auto flex w-full justify-end pb-1 md:my-auto md:pb-0"
-                >
-                  <div className="pointer-events-auto swiss-panel w-full max-w-[500px] p-5 sm:p-6">
-                    <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
-                      02 / TIMELINE · 2023 — 2026
-                    </p>
-                    <h2 className="mt-2 text-[clamp(1.35rem,2.4vw,1.85rem)] font-bold leading-tight tracking-[-0.025em] text-[#111110]">
-                      Academic path from Fergana to Tashkent.
-                    </h2>
-                    <div className="mt-4 divide-y divide-[#111110]/14 border-y border-[#111110]/14">
-                      {PROFILE.timeline.map((item) => (
-                        <div key={item.year} className="grid grid-cols-[54px_minmax(0,1fr)] gap-3 py-3">
-                          <span className="font-mono-swiss text-[13px] font-semibold text-[#d9381e]">
-                            {item.year}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[14px] font-semibold text-[#111110]">
-                              {item.institution}
-                            </p>
-                            <p className="mt-0.5 text-[13px] leading-snug text-[#4a4742]">
-                              {item.summary}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-4 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => jumpToStage(0)}
-                        className="font-mono-swiss cursor-pointer text-[11px] uppercase tracking-[0.08em] text-[#767169] hover:text-[#111110]"
-                      >
-                        ← Intro
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => jumpToStage(2)}
-                        className="font-mono-swiss cursor-pointer text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111110] hover:text-[#d9381e]"
-                      >
-                        Next: Shipped Work ↓
-                      </button>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* STAGE 03: SHIPPED WORK */}
-              {activeStage === 2 && (
-                <section
-                  key="stage-2"
-                  className="stage-enter mt-auto flex w-full justify-start pb-1 md:my-auto md:pb-0"
-                >
-                  <div className="pointer-events-auto swiss-panel w-full max-w-[540px] p-5 sm:p-6">
-                    <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
-                      03 / SHIPPED WORK
-                    </p>
-                    <h2 className="mt-2 text-[clamp(1.35rem,2.4vw,1.85rem)] font-bold leading-tight tracking-[-0.025em] text-[#111110]">
-                      Production apps and WebGL builds.
-                    </h2>
-                    <div className="mt-4 divide-y divide-[#111110]/14 border-y border-[#111110]/14">
-                      {PROFILE.projects.map((proj) => (
-                        <div key={proj.index} className="py-3">
-                          <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="font-mono-swiss text-[11.5px] font-semibold text-[#767169]">
-                                {proj.index}
-                              </span>
-                              <h3 className="text-[15px] font-bold text-[#111110]">{proj.title}</h3>
-                            </div>
-                            <a
-                              href={proj.href}
-                              target={proj.external ? '_blank' : undefined}
-                              rel={proj.external ? 'noopener noreferrer' : undefined}
-                              className="font-mono-swiss text-[11.5px] font-semibold text-[#d9381e] hover:underline"
-                            >
-                              {proj.linkLabel}
-                            </a>
-                          </div>
-                          <p className="mt-1 text-[13px] leading-snug text-[#4a4742]">
-                            {proj.summary}
-                          </p>
-                          <p className="font-mono-swiss mt-1.5 text-[11px] text-[#767169]">
-                            {proj.stack.join(' · ')}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-4 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => jumpToStage(1)}
-                        className="font-mono-swiss cursor-pointer text-[11px] uppercase tracking-[0.08em] text-[#767169] hover:text-[#111110]"
-                      >
-                        ← Timeline
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => jumpToStage(3)}
-                        className="font-mono-swiss cursor-pointer text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111110] hover:text-[#d9381e]"
-                      >
-                        Next: Stack &amp; Contact ↓
-                      </button>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* STAGE 04: STACK & CONTACT */}
-              {activeStage === 3 && (
-                <section
-                  key="stage-3"
-                  className="stage-enter mt-auto flex w-full justify-center pb-1"
-                >
-                  <div className="pointer-events-auto swiss-panel w-full max-w-[920px] p-5 sm:p-6">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#111110]/14 pb-3">
-                      <div>
-                        <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
-                          04 / STACK &amp; DIRECT CONTACT
-                        </p>
-                        <h2 className="mt-1 text-[clamp(1.25rem,2.2vw,1.65rem)] font-bold tracking-[-0.025em] text-[#111110]">
-                          Tools I use and where to reach me.
-                        </h2>
-                      </div>
-                      <a
-                        href="/"
-                        className="font-mono-swiss text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#4a4742] hover:text-[#d9381e]"
-                      >
-                        ← Return to Globe
-                      </a>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                      {PROFILE.stackGroups.map((group) => (
-                        <div key={group.label} className="min-w-0">
-                          <h3 className="font-mono-swiss text-[11px] font-semibold uppercase tracking-[0.1em] text-[#767169]">
-                            {group.label}
-                          </h3>
-                          <ul className="mt-1.5 space-y-1 text-[13.5px] text-[#111110]">
-                            {group.items.map((item) => (
-                              <li key={item} className="flex items-center gap-2">
-                                <span
-                                  className={`inline-block h-1.5 w-1.5 shrink-0 ${
-                                    item.includes('learning') ? 'bg-[#d9381e]' : 'bg-[#111110]/45'
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                <span>{item}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#111110]/14 pt-4">
-                      <a
-                        href={PROFILE.telegramUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono-swiss border border-[#d9381e] bg-[#d9381e] px-3 py-1.5 text-[11.5px] font-medium text-[#faf8f4] transition-colors hover:bg-[#b92d16]"
-                      >
-                        Telegram {PROFILE.telegramHandle} ↗
-                      </a>
-                      <a
-                        href={`mailto:${PROFILE.email}`}
-                        className="font-mono-swiss border border-[#111110]/25 bg-[#f4f1ea] px-3 py-1.5 text-[11.5px] font-medium text-[#111110] transition-colors hover:border-[#111110]"
-                      >
-                        {PROFILE.email}
-                      </a>
-                      <a
-                        href={PROFILE.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono-swiss border border-[#111110]/25 bg-[#f4f1ea] px-3 py-1.5 text-[11.5px] font-medium text-[#111110] transition-colors hover:border-[#111110]"
-                      >
-                        GitHub ↗
-                      </a>
-                      <a
-                        href="/login"
-                        className="font-mono-swiss ml-auto text-[11.5px] font-semibold text-[#111110] hover:text-[#d9381e]"
-                      >
-                        Open JEDI ERP →
-                      </a>
-                    </div>
-                  </div>
-                </section>
-              )}
-            </div>
-
-            {/* Minimal Bottom Stage Progress Rail */}
-            <div
-              className="pointer-events-none absolute right-4 bottom-3 left-4 z-25 mx-auto flex max-w-[1280px] items-center justify-between font-mono-swiss text-[10.5px] uppercase tracking-[0.1em] text-[#767169] sm:right-6 sm:left-6"
-              aria-hidden="true"
-            >
-              <span>0{activeStage + 1} / 04</span>
-              <span>NEURAL</span>
+          <div className="mx-auto flex justify-center text-center">
+            <div className="swiss-panel flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+              <button
+                type="button"
+                onClick={() => jumpToStage(1)}
+                className="font-mono-swiss cursor-pointer text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#111110] transition-colors hover:text-[#d9381e]"
+              >
+                01 → 04 Scroll to explore ↓
+              </button>
+              <span className="hidden text-[#111110]/25 sm:inline" aria-hidden="true">·</span>
+              <a
+                href="/"
+                className="font-mono-swiss text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#4a4742] transition-colors hover:text-[#d9381e]"
+              >
+                Globe View ←
+              </a>
             </div>
           </div>
-        </div>
+        </section>
+
+        {/* STAGE 02: TIMELINE */}
+        <section
+          id="stage-1"
+          className="mx-auto flex min-h-screen min-h-[100dvh] max-w-[1280px] items-end justify-end px-4 py-20 sm:px-6 md:items-center"
+        >
+          <div data-rise className="swiss-panel w-full max-w-[500px] p-5 sm:p-6">
+            <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
+              02 / TIMELINE · 2023 — 2026
+            </p>
+            <h2 className="mt-2 text-[clamp(1.35rem,2.4vw,1.85rem)] font-bold leading-tight tracking-[-0.025em] text-[#111110]">
+              Academic path from Fergana to Tashkent.
+            </h2>
+            <div className="mt-4 divide-y divide-[#111110]/14 border-y border-[#111110]/14">
+              {PROFILE.timeline.map((item) => (
+                <div key={item.year} className="grid grid-cols-[54px_minmax(0,1fr)] gap-3 py-3">
+                  <span className="font-mono-swiss text-[13px] font-semibold text-[#d9381e]">
+                    {item.year}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-semibold text-[#111110]">
+                      {item.institution}
+                    </p>
+                    <p className="mt-0.5 text-[13px] leading-snug text-[#4a4742]">
+                      {item.summary}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => jumpToStage(0)}
+                className="font-mono-swiss cursor-pointer text-[11px] uppercase tracking-[0.08em] text-[#767169] hover:text-[#111110]"
+              >
+                ← Intro
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToStage(2)}
+                className="font-mono-swiss cursor-pointer text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111110] hover:text-[#d9381e]"
+              >
+                Next: Shipped Work ↓
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* STAGE 03: SHIPPED WORK */}
+        <section
+          id="stage-2"
+          className="mx-auto flex min-h-screen min-h-[100dvh] max-w-[1280px] items-end justify-start px-4 py-20 sm:px-6 md:items-center"
+        >
+          <div data-rise className="swiss-panel w-full max-w-[540px] p-5 sm:p-6">
+            <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
+              03 / SHIPPED WORK
+            </p>
+            <h2 className="mt-2 text-[clamp(1.35rem,2.4vw,1.85rem)] font-bold leading-tight tracking-[-0.025em] text-[#111110]">
+              Production apps and WebGL builds.
+            </h2>
+            <div className="mt-4 divide-y divide-[#111110]/14 border-y border-[#111110]/14">
+              {PROFILE.projects.map((proj) => (
+                <div key={proj.index} className="py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-mono-swiss text-[11.5px] font-semibold text-[#767169]">
+                        {proj.index}
+                      </span>
+                      <h3 className="text-[15px] font-bold text-[#111110]">{proj.title}</h3>
+                    </div>
+                    <a
+                      href={proj.href}
+                      target={proj.external ? '_blank' : undefined}
+                      rel={proj.external ? 'noopener noreferrer' : undefined}
+                      className="font-mono-swiss text-[11.5px] font-semibold text-[#d9381e] hover:underline"
+                    >
+                      {proj.linkLabel}
+                    </a>
+                  </div>
+                  <p className="mt-1 text-[13px] leading-snug text-[#4a4742]">
+                    {proj.summary}
+                  </p>
+                  <p className="font-mono-swiss mt-1.5 text-[11px] text-[#767169]">
+                    {proj.stack.join(' · ')}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => jumpToStage(1)}
+                className="font-mono-swiss cursor-pointer text-[11px] uppercase tracking-[0.08em] text-[#767169] hover:text-[#111110]"
+              >
+                ← Timeline
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToStage(3)}
+                className="font-mono-swiss cursor-pointer text-[11px] font-semibold uppercase tracking-[0.08em] text-[#111110] hover:text-[#d9381e]"
+              >
+                Next: Stack &amp; Contact ↓
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* STAGE 04: STACK & CONTACT */}
+        <section
+          id="stage-3"
+          className="mx-auto flex min-h-screen min-h-[100dvh] max-w-[1280px] items-end justify-center px-4 pt-24 pb-14 sm:px-6"
+        >
+          <div data-rise className="swiss-panel w-full max-w-[920px] p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#111110]/14 pb-3">
+              <div>
+                <p className="font-mono-swiss text-[11px] font-medium uppercase tracking-[0.14em] text-[#d9381e]">
+                  04 / STACK &amp; DIRECT CONTACT
+                </p>
+                <h2 className="mt-1 text-[clamp(1.25rem,2.2vw,1.65rem)] font-bold tracking-[-0.025em] text-[#111110]">
+                  Tools I use and where to reach me.
+                </h2>
+              </div>
+              <a
+                href="/"
+                className="font-mono-swiss text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#4a4742] hover:text-[#d9381e]"
+              >
+                ← Return to Globe
+              </a>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {PROFILE.stackGroups.map((group) => (
+                <div key={group.label} className="min-w-0">
+                  <h3 className="font-mono-swiss text-[11px] font-semibold uppercase tracking-[0.1em] text-[#767169]">
+                    {group.label}
+                  </h3>
+                  <ul className="mt-1.5 space-y-1 text-[13.5px] text-[#111110]">
+                    {group.items.map((item) => (
+                      <li key={item} className="flex items-center gap-2">
+                        <span
+                          className={`inline-block h-1.5 w-1.5 shrink-0 ${
+                            item.includes('learning') ? 'bg-[#d9381e]' : 'bg-[#111110]/45'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#111110]/14 pt-4">
+              <a
+                href={PROFILE.telegramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono-swiss border border-[#d9381e] bg-[#d9381e] px-3 py-1.5 text-[11.5px] font-medium text-[#faf8f4] transition-colors hover:bg-[#b92d16]"
+              >
+                Telegram {PROFILE.telegramHandle} ↗
+              </a>
+              <a
+                href={`mailto:${PROFILE.email}`}
+                className="font-mono-swiss border border-[#111110]/25 bg-[#f4f1ea] px-3 py-1.5 text-[11.5px] font-medium text-[#111110] transition-colors hover:border-[#111110]"
+              >
+                {PROFILE.email}
+              </a>
+              <a
+                href={PROFILE.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono-swiss border border-[#111110]/25 bg-[#f4f1ea] px-3 py-1.5 text-[11.5px] font-medium text-[#111110] transition-colors hover:border-[#111110]"
+              >
+                GitHub ↗
+              </a>
+              <a
+                href="/login"
+                className="font-mono-swiss ml-auto text-[11.5px] font-semibold text-[#111110] hover:text-[#d9381e]"
+              >
+                Open JEDI ERP →
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
+
+      {/* Fixed Minimal Bottom Stage Progress Rail */}
+      <div
+        className="pointer-events-none fixed right-4 bottom-3 left-4 z-20 mx-auto flex max-w-[1280px] items-center justify-between font-mono-swiss text-[10.5px] uppercase tracking-[0.1em] text-[#767169] sm:right-6 sm:left-6"
+        aria-hidden="true"
+      >
+        <span>0{activeStage + 1} / 04</span>
+        <span>NEURAL</span>
+      </div>
     </div>
   );
 }

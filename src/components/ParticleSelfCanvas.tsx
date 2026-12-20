@@ -61,7 +61,7 @@ const VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * mvPos;
 
     float depth = max(-mvPos.z, 0.8);
-    gl_PointSize = clamp(uPointScale * aSize * uPixelRatio * (3.2 / depth), 1.4, 9.5);
+    gl_PointSize = clamp(uPointScale * aSize * uPixelRatio * (3.0 / depth), 1.4, 10.5);
 
     // View-space depth fade so the camera-facing front stays crisp ink at every rotation angle
     vColor = aColor;
@@ -119,7 +119,7 @@ export const ParticleSelfCanvas: React.FC<ParticleSelfCanvasProps> = ({
 
     const actorGroup = new THREE.Group();
     actorGroup.position.set(initialPose.modelX, initialPose.modelY, initialPose.modelZ);
-    actorGroup.rotation.set(initialPose.rotX, initialPose.rotY, 0);
+    actorGroup.rotation.set(initialPose.rotX, initialPose.rotY, initialPose.rotZ);
     scene.add(actorGroup);
 
     // Generate single Neural particle buffer ONCE on mount and upload statically to GPU
@@ -245,7 +245,7 @@ export const ParticleSelfCanvas: React.FC<ParticleSelfCanvasProps> = ({
       // Slow inertial damping for gradual side-to-side shift and angle rotation
       const posDamp = 2.0;
       const rotDamp = 1.8;
-      const camDamp = 2.0;
+      const camDamp = 1.85;
 
       actorGroup.position.x = THREE.MathUtils.damp(actorGroup.position.x, pose.modelX, posDamp, dt);
       actorGroup.position.y = THREE.MathUtils.damp(
@@ -262,6 +262,7 @@ export const ParticleSelfCanvas: React.FC<ParticleSelfCanvasProps> = ({
 
       actorGroup.rotation.y = THREE.MathUtils.damp(actorGroup.rotation.y, desiredRotY, rotDamp, dt);
       actorGroup.rotation.x = THREE.MathUtils.damp(actorGroup.rotation.x, desiredRotX, rotDamp, dt);
+      actorGroup.rotation.z = THREE.MathUtils.damp(actorGroup.rotation.z, pose.rotZ, rotDamp, dt);
 
       camera.position.z = THREE.MathUtils.damp(camera.position.z, pose.cameraZ, camDamp, dt);
       material.uniforms.uCameraZ.value = camera.position.z;

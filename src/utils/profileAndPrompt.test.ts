@@ -7,9 +7,9 @@ import {
   PROFILE,
 } from './profileAndPrompt';
 
-test('computeScrollCameraPose shifts smoothly center -> left -> right -> center with monotonic rotY', () => {
+test('computeScrollCameraPose zooms in, shifts center -> left -> right -> center, and rotates multi-axis monotonically', () => {
   const s0 = computeScrollCameraPose(0.0, 1.6);
-  const s1 = computeScrollCameraPose(0.34, 1.6);
+  const s1 = computeScrollCameraPose(0.33, 1.6);
   const mid = computeScrollCameraPose(0.5, 1.6);
   const s2 = computeScrollCameraPose(0.67, 1.6);
   const s3 = computeScrollCameraPose(1.0, 1.6);
@@ -26,9 +26,14 @@ test('computeScrollCameraPose shifts smoothly center -> left -> right -> center 
   assert.ok(Math.abs(s3.modelX) < 0.01);
   assert.ok(s3.modelY > s0.modelY);
 
+  assert.ok(s1.cameraZ < s0.cameraZ, `Expected zoom-in at stage 1 (${s1.cameraZ} < ${s0.cameraZ})`);
+  assert.ok(s2.cameraZ < s0.cameraZ, `Expected zoom-in at stage 2 (${s2.cameraZ} < ${s0.cameraZ})`);
+  assert.ok(Math.abs(s1.rotX) > 0.25);
+  assert.ok(Math.abs(s2.rotX) > 0.25);
+  assert.ok(Math.abs(s2.rotZ) > 0.1);
   assert.ok(s0.rotY < s1.rotY && s1.rotY < mid.rotY && mid.rotY < s2.rotY && s2.rotY < s3.rotY);
 
-  const phoneS1 = computeScrollCameraPose(0.34, 390 / 844);
+  const phoneS1 = computeScrollCameraPose(0.33, 390 / 844);
   assert.equal(phoneS1.activeStage, 1);
   assert.ok(phoneS1.modelX < 0 && phoneS1.modelX > -0.2);
   assert.ok(phoneS1.modelY > 0.25);

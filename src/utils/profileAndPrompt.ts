@@ -155,6 +155,7 @@ export interface ScrollStagePose {
   modelZ: number;
   rotY: number;
   rotX: number;
+  rotZ: number;
   cameraZ: number;
 }
 
@@ -165,28 +166,29 @@ interface PoseKeyframe {
   z: number;
   rotY: number;
   rotX: number;
+  rotZ: number;
   cameraZ: number;
 }
 
 const DESKTOP_KEYFRAMES: PoseKeyframe[] = [
-  { p: 0.0, x: 0.0, y: -0.14, z: 0.0, rotY: -0.25, rotX: 0.1, cameraZ: 4.45 },
-  { p: 0.34, x: -0.96, y: -0.02, z: 0.06, rotY: 0.65, rotX: -0.06, cameraZ: 3.95 },
-  { p: 0.67, x: 0.96, y: -0.02, z: 0.04, rotY: 1.55, rotX: 0.08, cameraZ: 3.95 },
-  { p: 1.0, x: 0.0, y: 0.36, z: 0.0, rotY: 2.45, rotX: -0.05, cameraZ: 4.35 },
+  { p: 0.0, x: 0.0, y: -0.22, z: 0.0, rotY: -0.3, rotX: 0.14, rotZ: 0.0, cameraZ: 4.75 },
+  { p: 0.33, x: -0.92, y: 0.02, z: 0.1, rotY: 0.95, rotX: -0.34, rotZ: 0.14, cameraZ: 3.15 },
+  { p: 0.67, x: 0.92, y: -0.04, z: 0.14, rotY: 2.35, rotX: 0.36, rotZ: -0.18, cameraZ: 2.95 },
+  { p: 1.0, x: 0.0, y: 0.4, z: 0.0, rotY: 3.65, rotX: -0.22, rotZ: 0.06, cameraZ: 3.85 },
 ];
 
 const TABLET_KEYFRAMES: PoseKeyframe[] = [
-  { p: 0.0, x: 0.0, y: -0.14, z: 0.0, rotY: -0.25, rotX: 0.1, cameraZ: 4.75 },
-  { p: 0.34, x: -0.62, y: 0.0, z: 0.04, rotY: 0.65, rotX: -0.06, cameraZ: 4.3 },
-  { p: 0.67, x: 0.62, y: 0.0, z: 0.04, rotY: 1.55, rotX: 0.08, cameraZ: 4.3 },
-  { p: 1.0, x: 0.0, y: 0.36, z: 0.0, rotY: 2.45, rotX: -0.05, cameraZ: 4.65 },
+  { p: 0.0, x: 0.0, y: -0.22, z: 0.0, rotY: -0.3, rotX: 0.14, rotZ: 0.0, cameraZ: 5.05 },
+  { p: 0.33, x: -0.6, y: 0.02, z: 0.08, rotY: 0.95, rotX: -0.34, rotZ: 0.14, cameraZ: 3.55 },
+  { p: 0.67, x: 0.6, y: -0.04, z: 0.1, rotY: 2.35, rotX: 0.36, rotZ: -0.18, cameraZ: 3.35 },
+  { p: 1.0, x: 0.0, y: 0.4, z: 0.0, rotY: 3.65, rotX: -0.22, rotZ: 0.06, cameraZ: 4.2 },
 ];
 
 const PHONE_KEYFRAMES: PoseKeyframe[] = [
-  { p: 0.0, x: 0.0, y: -0.08, z: 0.0, rotY: -0.25, rotX: 0.1, cameraZ: 5.55 },
-  { p: 0.34, x: -0.14, y: 0.34, z: 0.0, rotY: 0.65, rotX: -0.06, cameraZ: 5.2 },
-  { p: 0.67, x: 0.14, y: 0.34, z: 0.0, rotY: 1.55, rotX: 0.08, cameraZ: 5.2 },
-  { p: 1.0, x: 0.0, y: 0.38, z: 0.0, rotY: 2.45, rotX: -0.05, cameraZ: 5.45 },
+  { p: 0.0, x: 0.0, y: -0.14, z: 0.0, rotY: -0.3, rotX: 0.14, rotZ: 0.0, cameraZ: 5.75 },
+  { p: 0.33, x: -0.18, y: 0.34, z: 0.06, rotY: 0.95, rotX: -0.34, rotZ: 0.14, cameraZ: 4.25 },
+  { p: 0.67, x: 0.18, y: 0.34, z: 0.08, rotY: 2.35, rotX: 0.36, rotZ: -0.18, cameraZ: 4.05 },
+  { p: 1.0, x: 0.0, y: 0.42, z: 0.0, rotY: 3.65, rotX: -0.22, rotZ: 0.06, cameraZ: 4.85 },
 ];
 
 /**
@@ -201,7 +203,7 @@ export function computeScrollCameraPose(
   const smootherstep = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
   const activeStage: 0 | 1 | 2 | 3 =
-    p < 0.22 ? 0 : p < 0.52 ? 1 : p < 0.82 ? 2 : 3;
+    p < 0.17 ? 0 : p < 0.5 ? 1 : p < 0.83 ? 2 : 3;
 
   const frames =
     viewportAspect < 0.82
@@ -231,6 +233,7 @@ export function computeScrollCameraPose(
     modelZ: lerp(a.z, b.z),
     rotY: lerp(a.rotY, b.rotY),
     rotX: lerp(a.rotX, b.rotX),
+    rotZ: lerp(a.rotZ, b.rotZ),
     cameraZ: lerp(a.cameraZ, b.cameraZ),
   };
 }
