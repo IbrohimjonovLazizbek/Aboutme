@@ -2,66 +2,85 @@
 
 @layer base {
   :root {
-    --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    --font-pixel: 'Silkscreen', monospace;
+    --paper: #f4f1ea;
+    --paper-deep: #ece7dd;
+    --ink: #111110;
+    --ink-secondary: #4a4742;
+    --ink-muted: #767169;
+    --rule: rgba(17, 17, 16, 0.14);
+    --rule-strong: rgba(17, 17, 16, 0.28);
+    --vermilion: #d9381e;
+    --vermilion-hover: #b92d16;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   html {
-    background-color: #050505;
-    color: #F4F4F6;
+    background-color: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    background-color: #050505;
-    color: #F4F4F6;
+    background-color: var(--paper);
+    color: var(--ink);
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    letter-spacing: 0.01em;
   }
 }
 
-.font-display {
-  font-family: var(--font-display);
-}
-
-.font-sans-body {
-  font-family: var(--font-sans);
-}
-
-.font-mono-code {
+.font-mono-swiss {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.font-pixel {
-  font-family: var(--font-pixel);
+.swiss-panel {
+  background-color: rgba(244, 241, 234, 0.90);
+  border: 1px solid var(--rule-strong);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+.stage-enter {
+  animation: stageFadeIn 320ms cubic-bezier(0.22, 0.7, 0.2, 1) both;
 }
 
-/* Custom subtle scrollbars for prompt viewer */
+@keyframes stageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .stage-enter {
+    animation: none;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090B;
+  background: #e8e2d6;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272A;
-  border-radius: 3px;
+  background: #b8b1a4;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3F3F46;
+  background: #8d867a;
 }

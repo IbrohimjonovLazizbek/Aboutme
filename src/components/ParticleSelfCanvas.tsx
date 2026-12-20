@@ -2,195 +2,211 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
   computeScrollCameraPose,
-  LightingPaletteId,
+  generateParticleSelfBuffers,
   LIGHTING_PALETTES,
   ParticleMorphMode,
-  ScatterAnimationType,
-  generateParticleSelfBuffers,
 } from '../utils/profileAndPrompt';
 
 interface ParticleSelfCanvasProps {
-  morphMode: ParticleMorphMode;
-  scatterType: ScatterAnimationType;
-  paletteId: LightingPaletteId;
-  dispersion: number;
-  seed: number;
-  scrollProgress: number;
+  scrollProgressRef: React.RefObject<number>;
+  activeMode: ParticleMorphMode;
 }
 
 const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-// Optimized particle counts: exactly 30% reduction with matched sprite size compensation
-// Keeps visual point-cloud density, luminescence and facial contours 100% identical while reducing compute overhead by 30%
-const PARTICLE_COUNT = isMobile ? 11200 : 18200;
-const PARTICLE_SIZE = isMobile ? 0.043 : 0.036;
+const PARTICLE_COUNT = isMobile ? 9000 : 15000;
+const POINT_SCALE = isMobile ? 16.5 : 15.0;
 
-// 4096-entry Fast Sine / Cosine Lookup Table (LUT)
-// Precomputes 2*PI period with bitwise indexing for zero-GC, 6x faster math in particle loop
-const SIN_LUT_SIZE = 4096;
-const SIN_LUT_MASK = SIN_LUT_SIZE - 1;
-const SIN_LUT_FACTOR = SIN_LUT_SIZE / (Math.PI * 2);
-const COS_OFFSET = (SIN_LUT_SIZE / 4) | 0; // PI / 2 offset
-const SIN_LUT = new Float32Array(SIN_LUT_SIZE);
-for (let i = 0; i < SIN_LUT_SIZE; i++) {
-  SIN_LUT[i] = Math.sin((i / SIN_LUT_SIZE) * Math.PI * 2);
-}
+const MODE_WEIGHT_TARGETS: Record<ParticleMorphMode, [number, number, number, number]> = {
+  bust: [1, 0, 0, 0],
+  neural: [0, 1, 0, 0],
+  architecture: [0, 0, 1, 0],
+  wave: [0, 0, 0, 1],
+};
 
-function fastSin(val: number): number {
-  return SIN_LUT[((val * SIN_LUT_FACTOR) | 0) & SIN_LUT_MASK];
-}
+const VERTEX_SHADER = /* glsl */ `
+  attribute vec3 aPosNeural;
+  attribute vec3 aPosArch;
+  attribute vec3 aPosWave;
+  attribute vec3 aColor;
+  attribute float aSize;
+  attribute float aPhase;
 
-function fastCos(val: number): number {
-  return SIN_LUT[(((val * SIN_LUT_FACTOR) | 0) + COS_OFFSET) & SIN_LUT_MASK];
-}
+  uniform float uTime;
+  uniform float uPixelRatio;
+  uniform float uPointScale;
+  uniform vec4 uWeights;
+  uniform vec3 uPointer;
+  uniform float uPointerStrength;
+  uniform float uFlowAmp;
 
-// Pre-allocated module-scope math scratch objects (Zero-GC render loop)
-const _pointerVec = new THREE.Vector3();
+  varying vec3 vColor;
+  varying float vDepthAlpha;
 
-function createFluidParticleSpriteTexture(maxAnisotropy: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, 64, 64);
-    // Crisp-core luminous fluid droplet sprite for high-definition 3D facial contours
-    const grad = ctx.createRadialGradient(32, 32, 6, 32, 32, 28);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.65, 'rgba(255, 253, 248, 0.95)');
-    grad.addColorStop(0.88, 'rgba(235, 240, 255, 0.45)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(6, 6, 52, 52, 16);
-    ctx.fill();
+  void main() {
+    vec3 pos =
+      position * uWeights.x +
+      aPosNeural * uWeights.y +
+      aPosArch * uWeights.z +
+      aPosWave * uWeights.w;
+
+    // Gentle breathing cadence
+    float breath = 1.0 + sin(uTime * 1.25) * 0.011;
+    pos *= breath;
+
+    // Preserve sharp sculpted facial contours while letting outer regions drift subtly
+    float isBust = smoothstep(0.35, 0.75, uWeights.x);
+    float inFace =
+      step(abs(pos.x), 0.66) *
+      step(-0.16, pos.y) *
+      step(pos.y, 0.86) *
+      step(-0.12, pos.z);
+    float flowScale = mix(1.0, 0.24, isBust * inFace);
+    float amp = uFlowAmp * flowScale;
+
+    float t1 = uTime * 1.15;
+    float t2 = uTime * 0.92;
+    pos.x += sin(pos.y * 3.8 - t1 + aPhase) * amp;
+    pos.y += cos(pos.x * 3.4 + t2 + aPhase * 0.8) * amp;
+    pos.z += sin((pos.x + pos.y) * 3.2 - t1 * 0.85 + aPhase * 1.1) * amp;
+
+    // Subtle pointer wave ripple on GPU (zero CPU loop)
+    if (uPointerStrength > 0.01) {
+      vec2 diff = pos.xy - uPointer.xy;
+      float distSq = dot(diff, diff);
+      if (distSq < 0.48) {
+        float dist = sqrt(distSq);
+        float falloff = exp(-distSq * 6.2) * uPointerStrength;
+        float ripple = sin(dist * 13.0 - uTime * 4.2) * 0.028 * falloff;
+        pos.x += (-diff.y * 0.16 + diff.x * 0.10) * falloff + ripple;
+        pos.y += (diff.x * 0.16 + diff.y * 0.10) * falloff + ripple;
+        pos.z += 0.07 * falloff + ripple;
+      }
+    }
+
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+
+    float depth = max(-mvPos.z, 0.8);
+    gl_PointSize = clamp(uPointScale * aSize * uPixelRatio * (2.6 / depth), 1.4, 13.0);
+
+    // Subtle ink-depth fade on back hemisphere so facial contours pop cleanly on light paper
+    vColor = aColor;
+    vDepthAlpha = clamp(0.55 + (pos.z + 0.45) * 0.48, 0.34, 0.96);
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxAnisotropy;
-  tex.needsUpdate = true;
-  return tex;
-}
+`;
+
+const FRAGMENT_SHADER = /* glsl */ `
+  varying vec3 vColor;
+  varying float vDepthAlpha;
+
+  void main() {
+    vec2 c = gl_PointCoord - vec2(0.5);
+    float d = length(c);
+    if (d > 0.5) discard;
+    float edge = smoothstep(0.5, 0.22, d);
+    gl_FragColor = vec4(vColor, edge * vDepthAlpha * 0.88);
+  }
+`;
 
 export const ParticleSelfCanvas: React.FC<ParticleSelfCanvasProps> = ({
-  morphMode,
-  scatterType,
-  paletteId,
-  dispersion,
-  seed,
-  scrollProgress,
+  scrollProgressRef,
+  activeMode,
 }) => {
-  const canvasMountRef = useRef<HTMLDivElement | null>(null);
-
-  const stateRef = useRef({
-    morphMode,
-    scatterType,
-    paletteId,
-    dispersion,
-    seed,
-    scrollProgress,
-  });
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const modeRef = useRef<ParticleMorphMode>(activeMode);
 
   useEffect(() => {
-    stateRef.current = {
-      morphMode,
-      scatterType,
-      paletteId,
-      dispersion,
-      seed,
-      scrollProgress,
-    };
-  }, [morphMode, scatterType, paletteId, dispersion, seed, scrollProgress]);
+    modeRef.current = activeMode;
+  }, [activeMode]);
 
   useEffect(() => {
-    const container = canvasMountRef.current;
+    const container = mountRef.current;
     if (!container) return;
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(38, width / Math.max(1, height), 0.1, 100);
     const initialPose = computeScrollCameraPose(
-      stateRef.current.scrollProgress,
+      scrollProgressRef.current,
       width / Math.max(1, height)
     );
-    camera.position.set(0, -0.04, initialPose.cameraZ);
-    camera.lookAt(0, -0.08, 0);
+    camera.position.set(0, -0.02, initialPose.cameraZ);
+    camera.lookAt(0, -0.06, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
-      precision: 'mediump',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(dpr);
     renderer.setSize(width, height);
-    renderer.setClearColor(0x000000, 0);
+    renderer.setClearColor(0xf4f1ea, 0);
 
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Pure volumetric point-cloud group — NO black mannequin or internal occlusion mesh
     const actorGroup = new THREE.Group();
     actorGroup.position.set(initialPose.bustX, initialPose.bustY, initialPose.bustZ);
     actorGroup.rotation.set(initialPose.bustRotX, initialPose.bustRotY, 0);
     scene.add(actorGroup);
 
-    const initialPalette = LIGHTING_PALETTES[stateRef.current.paletteId];
-    let activePaletteId = stateRef.current.paletteId;
-    let activeSeed = stateRef.current.seed;
-    let buffers = generateParticleSelfBuffers(PARTICLE_COUNT, initialPalette, activeSeed);
-
-    const getTargetForMode = (mode: ParticleMorphMode) => {
-      if (mode === 'neural') return buffers.neuralPositions;
-      if (mode === 'architecture') return buffers.architecturePositions;
-      if (mode === 'wave') return buffers.wavePositions;
-      return buffers.bustPositions;
-    };
-
-    const currentPositions = new Float32Array(getTargetForMode(stateRef.current.morphMode));
-    const geometry = new THREE.BufferGeometry();
-    const posAttr = new THREE.BufferAttribute(currentPositions, 3);
-    posAttr.setUsage(THREE.DynamicDrawUsage);
-    geometry.setAttribute('position', posAttr);
-
-    const colorAttr = new THREE.BufferAttribute(new Float32Array(buffers.colors), 3);
-    geometry.setAttribute('color', colorAttr);
-
-    const voxelTexture = createFluidParticleSpriteTexture(
-      Math.min(renderer.capabilities.getMaxAnisotropy(), 4)
+    // Generate buffers ONCE on mount and upload all 4 morph targets statically to GPU
+    const buffers = generateParticleSelfBuffers(
+      PARTICLE_COUNT,
+      LIGHTING_PALETTES['swiss-ink'],
+      1337
     );
 
-    const pointsMaterial = new THREE.PointsMaterial({
-      size: PARTICLE_SIZE,
-      map: voxelTexture,
-      vertexColors: true,
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(buffers.bustPositions, 3));
+    geometry.setAttribute('aPosNeural', new THREE.BufferAttribute(buffers.neuralPositions, 3));
+    geometry.setAttribute('aPosArch', new THREE.BufferAttribute(buffers.architecturePositions, 3));
+    geometry.setAttribute('aPosWave', new THREE.BufferAttribute(buffers.wavePositions, 3));
+    geometry.setAttribute('aColor', new THREE.BufferAttribute(buffers.colors, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(buffers.sizes, 1));
+    geometry.setAttribute('aPhase', new THREE.BufferAttribute(buffers.phases, 1));
+
+    const startW = MODE_WEIGHT_TARGETS[modeRef.current];
+    const material = new THREE.ShaderMaterial({
+      vertexShader: VERTEX_SHADER,
+      fragmentShader: FRAGMENT_SHADER,
       transparent: true,
-      opacity: 0.94,
-      alphaTest: 0.06,
       depthWrite: false,
-      sizeAttenuation: true,
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: dpr },
+        uPointScale: { value: POINT_SCALE },
+        uWeights: { value: new THREE.Vector4(startW[0], startW[1], startW[2], startW[3]) },
+        uPointer: { value: new THREE.Vector3(0, 0, 0.35) },
+        uPointerStrength: { value: 0 },
+        uFlowAmp: { value: 0.016 },
+      },
     });
 
-    const particleSystem = new THREE.Points(geometry, pointsMaterial);
-    particleSystem.frustumCulled = false;
-    actorGroup.add(particleSystem);
+    const points = new THREE.Points(geometry, material);
+    points.frustumCulled = false;
+    actorGroup.add(points);
 
     renderer.compile(scene, camera);
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let targetPointerX = 0;
     let targetPointerY = 0;
     let smoothPointerX = 0;
     let smoothPointerY = 0;
     let pointerActive = false;
+    let pointerStrength = 0;
 
-    // Cache canvas client rect to eliminate getBoundingClientRect layout thrashing on pointermove
     let cachedRect = { left: 0, top: 0, width, height };
     const updateCachedRect = () => {
-      if (!renderer.domElement) return;
       const r = renderer.domElement.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
         cachedRect = { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -209,269 +225,129 @@ export const ParticleSelfCanvas: React.FC<ParticleSelfCanvasProps> = ({
       pointerActive = false;
     };
 
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
-
     const onResize = () => {
       if (!container) return;
       const newW = container.clientWidth || window.innerWidth;
       const newH = container.clientHeight || window.innerHeight;
-      camera.aspect = newW / newH;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      camera.aspect = newW / Math.max(1, newH);
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(nextDpr);
       renderer.setSize(newW, newH);
+      material.uniforms.uPixelRatio.value = nextDpr;
       updateCachedRect();
     };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
 
     let frameId = 0;
     let isDisposed = false;
+    let isPaused = document.hidden;
     const clock = new THREE.Clock();
+    let elapsed = 0;
 
-    function tick() {
-      if (isDisposed) return;
-      const dt = Math.min(clock.getDelta(), 0.12);
-      const elapsed = clock.getElapsedTime();
-      const {
-        morphMode: mode,
-        scatterType: sType,
-        paletteId: palId,
-        dispersion: disp,
-        seed: nextSeed,
-        scrollProgress: scrollP,
-      } = stateRef.current;
+    const uWeights = material.uniforms.uWeights.value as THREE.Vector4;
+    const uPointer = material.uniforms.uPointer.value as THREE.Vector3;
 
-      if (palId !== activePaletteId || nextSeed !== activeSeed) {
-        activePaletteId = palId;
-        activeSeed = nextSeed;
-        const nextPalette = LIGHTING_PALETTES[palId] || LIGHTING_PALETTES['ivory-indigo'];
-        buffers = generateParticleSelfBuffers(PARTICLE_COUNT, nextPalette, activeSeed);
-        colorAttr.copyArray(buffers.colors);
-        colorAttr.needsUpdate = true;
-      }
+    const renderFrame = () => {
+      if (isDisposed || isPaused) return;
+      const dt = Math.min(clock.getDelta(), 0.08);
+      elapsed += prefersReducedMotion ? dt * 0.15 : dt;
 
-      // Compute scroll-driven 3D camera & bust choreography pose adapted to current viewport aspect
-      const pose = computeScrollCameraPose(scrollP, camera.aspect);
+      const mode = modeRef.current;
+      const targetW = MODE_WEIGHT_TARGETS[mode];
+      const morphRate = prefersReducedMotion ? 18 : 4.2;
+      const wk = 1 - Math.exp(-morphRate * dt);
+      uWeights.x += (targetW[0] - uWeights.x) * wk;
+      uWeights.y += (targetW[1] - uWeights.y) * wk;
+      uWeights.z += (targetW[2] - uWeights.z) * wk;
+      uWeights.w += (targetW[3] - uWeights.w) * wk;
 
-      const targetArray = getTargetForMode(mode);
+      const pose = computeScrollCameraPose(scrollProgressRef.current, camera.aspect);
 
       if (!pointerActive) {
-        // Continuous fluid figure-8 orbit & breathing motion when idle
-        targetPointerX = fastSin(elapsed * 0.85) * 0.18;
-        targetPointerY = fastCos(elapsed * 0.65) * 0.1;
+        targetPointerX = Math.sin(elapsed * 0.7) * 0.14;
+        targetPointerY = Math.cos(elapsed * 0.52) * 0.08;
       }
-      smoothPointerX = THREE.MathUtils.damp(smoothPointerX, targetPointerX, 4.5, dt);
-      smoothPointerY = THREE.MathUtils.damp(smoothPointerY, targetPointerY, 4.5, dt);
-
-      _pointerVec.set(
-        smoothPointerX * 1.35 - actorGroup.position.x,
-        smoothPointerY * 1.15 - actorGroup.position.y,
-        0.38
-      );
-
-      const posArr = posAttr.array as Float32Array;
-      const phases = buffers.phases;
-      // Silky spring interpolation for fluid trailing motion
-      const lerpFactor = 1 - Math.exp(-5.4 * dt);
-      const dispAmount = Math.max(0, disp);
-      const e16 = elapsed * 1.6;
-      const breathPulse = 1 + fastSin(e16) * 0.015;
-      const baseFluidAmp = 0.015 + dispAmount * 0.065;
-      const facialFluidAmp = baseFluidAmp * 0.24;
-      const nonFacialFluidAmp = baseFluidAmp * 1.12;
-
-      // Pre-hoisted time multipliers to avoid 200,000+ redundant calculations per frame
-      const e12 = elapsed * 1.2;
-      const e155 = elapsed * 1.55;
-      const e18 = elapsed * 1.8;
-      const e20 = elapsed * 2.0;
-      const e21 = elapsed * 2.1;
-      const e22 = elapsed * 2.2;
-      const e24 = elapsed * 2.4;
-      const e26 = elapsed * 2.6;
-      const e30 = elapsed * 3.0;
-      const e34 = elapsed * 3.4;
-      const e36 = elapsed * 3.6;
-      const e38 = elapsed * 3.8;
-      const e50 = elapsed * 5.0;
-
-      const isModeBust = mode === 'bust';
-
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const i3 = i * 3;
-        const phase = phases[i];
-
-        let tx = targetArray[i3] * breathPulse;
-        let ty = targetArray[i3 + 1] * breathPulse;
-        let tz = targetArray[i3 + 2] * breathPulse;
-
-        // Preserve razor-sharp anatomical detail on the face & ears while flowing lushly on hair, neck & shoulders
-        const isFacialFeature =
-          isModeBust && (tx < 0 ? -tx : tx) < 0.66 && ty > -0.16 && ty < 0.86 && tz > -0.12;
-        const localFluidAmp = isFacialFeature ? facialFluidAmp : nonFacialFluidAmp;
-        const swirlScale = isFacialFeature ? 0.32 : 1.0;
-
-        // 4 Distinct Randomized Scatter & Flow Animation Styles:
-        if (sType === 'vortex') {
-          // 1. VORTEX SPIRAL: Helical orbital tornado swirl + vertical wave lift
-          const vortexAngle =
-            (0.18 + dispAmount * 0.72) *
-            swirlScale *
-            fastSin(e155 + ty * 2.6 + phase * 0.5);
-          const cosV = fastCos(vortexAngle);
-          const sinV = fastSin(vortexAngle);
-          const rx = tx * cosV - tz * sinV;
-          const rz = tx * sinV + tz * cosV;
-          const radialFlare = 1 + dispAmount * 0.30 * swirlScale * fastCos(phase + e18);
-          tx = rx * radialFlare;
-          tz = rz * radialFlare;
-          ty += fastSin(e22 + phase) * localFluidAmp * 1.35;
-        } else if (sType === 'pulse') {
-          // 2. QUANTUM PULSE: Rhythmic radial shockwave expansion from center
-          const distFromCore = Math.sqrt(tx * tx + ty * ty + tz * tz) + 0.001;
-          const shockwave =
-            fastSin(distFromCore * 6.5 - e34 + phase * 0.35) *
-            (0.022 + dispAmount * 0.16) *
-            swirlScale;
-          tx += (tx / distFromCore) * shockwave;
-          ty += (ty / distFromCore) * shockwave;
-          tz += (tz / distFromCore) * shockwave;
-        } else if (sType === 'cascade') {
-          // 3. VOXEL CASCADE: Digital scanline shimmer & vertical matrix stream
-          const bandShift =
-            fastSin(Math.round(ty * 18) * 1.7 + e30 + phase) *
-            (0.018 + dispAmount * 0.14) *
-            swirlScale;
-          const verticalDrift =
-            fastCos(tx * 7.0 - e26 + phase) * (0.016 + dispAmount * 0.11) * swirlScale;
-          tx += bandShift;
-          ty += verticalDrift;
-          tz += fastSin(tx * 5.2 + e22 + phase) * localFluidAmp;
-        } else {
-          // 4. FLUID CURL (Default): 3D Multi-Frequency Harmonic Fluid Flow Field
-          const waveX =
-            fastSin(ty * 4.4 - e24 + phase) * 0.65 +
-            fastCos(tz * 3.8 + e18 + phase * 0.5) * 0.35;
-          const waveY =
-            fastCos(tx * 4.0 + e20 + phase * 0.8) * 0.6 +
-            fastSin((tx + tz) * 3.4 - e22 + phase) * 0.4;
-          const waveZ =
-            fastSin(tx * 4.2 - e21 + phase * 1.2) * 0.6 +
-            fastCos(ty * 3.6 + e16 + phase) * 0.4;
-
-          tx += waveX * localFluidAmp;
-          ty += waveY * localFluidAmp;
-          tz += waveZ * localFluidAmp;
-
-          if (dispAmount > 0.02) {
-            const swirlAngle = dispAmount * 0.32 * swirlScale * fastSin(e12 + phase);
-            const cosS = fastCos(swirlAngle);
-            const sinS = fastSin(swirlAngle);
-            const rx = tx * cosS - tz * sinS;
-            const rz = tx * sinS + tz * cosS;
-            const radialOut =
-              1 + dispAmount * 0.24 * swirlScale * (0.5 + 0.5 * fastSin(phase + elapsed));
-            tx = rx * radialOut;
-            tz = rz * radialOut;
-          }
-        }
-
-        // Smooth, zero-hole Gaussian fluid wave ripple when pointer is active
-        if (pointerActive) {
-          const dx = tx - _pointerVec.x;
-          const dy = ty - _pointerVec.y;
-          const distSq = dx * dx + dy * dy;
-          if (distSq < 0.45) {
-            const dist = Math.sqrt(distSq);
-            const falloff = Math.exp(-distSq * 6.5);
-            const ripple = fastSin(dist * 14.0 - e50) * 0.032 * falloff;
-            tx += (-dy * 0.22 + dx * 0.14) * falloff + ripple;
-            ty += (dx * 0.22 + dy * 0.14) * falloff + ripple;
-            tz += falloff * 0.085 + ripple;
-          }
-        }
-
-        posArr[i3] += (tx - posArr[i3]) * lerpFactor;
-        posArr[i3 + 1] += (ty - posArr[i3 + 1]) * lerpFactor;
-        posArr[i3 + 2] += (tz - posArr[i3 + 2]) * lerpFactor;
-      }
-
-      posAttr.needsUpdate = true;
-
-      // Smoothly damp actorGroup position & rotation to match the scroll stage pose + fluid breathing sway
-      const poseDamp = 5.5;
-      actorGroup.position.x = THREE.MathUtils.damp(
-        actorGroup.position.x,
-        pose.bustX,
-        poseDamp,
+      smoothPointerX = THREE.MathUtils.damp(smoothPointerX, targetPointerX, 4.2, dt);
+      smoothPointerY = THREE.MathUtils.damp(smoothPointerY, targetPointerY, 4.2, dt);
+      pointerStrength = THREE.MathUtils.damp(
+        pointerStrength,
+        pointerActive && !prefersReducedMotion ? 1 : 0,
+        5.0,
         dt
       );
+
+      uPointer.set(
+        smoothPointerX * 1.25 - actorGroup.position.x,
+        smoothPointerY * 1.05 - actorGroup.position.y,
+        0.35
+      );
+      material.uniforms.uTime.value = elapsed;
+      material.uniforms.uPointerStrength.value = pointerStrength;
+      material.uniforms.uFlowAmp.value = mode === 'bust' ? 0.015 : 0.024;
+
+      const poseDamp = 5.4;
+      actorGroup.position.x = THREE.MathUtils.damp(actorGroup.position.x, pose.bustX, poseDamp, dt);
       actorGroup.position.y = THREE.MathUtils.damp(
         actorGroup.position.y,
-        pose.bustY + Math.sin(elapsed * 1.3) * 0.02,
+        pose.bustY + (prefersReducedMotion ? 0 : Math.sin(elapsed * 1.15) * 0.018),
         poseDamp,
         dt
       );
-      actorGroup.position.z = THREE.MathUtils.damp(
-        actorGroup.position.z,
-        pose.bustZ,
-        poseDamp,
-        dt
-      );
+      actorGroup.position.z = THREE.MathUtils.damp(actorGroup.position.z, pose.bustZ, poseDamp, dt);
 
-      const desiredRotY =
-        pose.bustRotY +
-        smoothPointerX * 0.18 +
-        Math.sin(elapsed * 0.9) * 0.06 +
-        (mode === 'bust' ? 0 : elapsed * 0.15);
-      const desiredRotX =
-        pose.bustRotX - smoothPointerY * 0.09 + Math.cos(elapsed * 0.75) * 0.025;
+      const spinOffset = mode === 'bust' ? 0 : prefersReducedMotion ? 0 : elapsed * 0.14;
+      const desiredRotY = pose.bustRotY + smoothPointerX * 0.16 + spinOffset;
+      const desiredRotX = pose.bustRotX - smoothPointerY * 0.08;
 
-      actorGroup.rotation.y = THREE.MathUtils.damp(
-        actorGroup.rotation.y,
-        desiredRotY,
-        poseDamp,
-        dt
-      );
-      actorGroup.rotation.x = THREE.MathUtils.damp(
-        actorGroup.rotation.x,
-        desiredRotX,
-        poseDamp,
-        dt
-      );
+      actorGroup.rotation.y = THREE.MathUtils.damp(actorGroup.rotation.y, desiredRotY, poseDamp, dt);
+      actorGroup.rotation.x = THREE.MathUtils.damp(actorGroup.rotation.x, desiredRotX, poseDamp, dt);
 
-      camera.position.z = THREE.MathUtils.damp(
-        camera.position.z,
-        pose.cameraZ,
-        poseDamp,
-        dt
-      );
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, pose.cameraZ, poseDamp, dt);
 
       renderer.render(scene, camera);
-      frameId = requestAnimationFrame(tick);
-    }
+      frameId = requestAnimationFrame(renderFrame);
+    };
 
-    tick();
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        isPaused = true;
+        cancelAnimationFrame(frameId);
+      } else {
+        isPaused = false;
+        clock.getDelta();
+        frameId = requestAnimationFrame(renderFrame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (!isPaused) {
+      frameId = requestAnimationFrame(renderFrame);
+    }
 
     return () => {
       isDisposed = true;
       cancelAnimationFrame(frameId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', onResize);
 
       geometry.dispose();
-      pointsMaterial.dispose();
-      voxelTexture.dispose();
+      material.dispose();
       renderer.dispose();
     };
-  }, []);
+  }, [scrollProgressRef]);
 
   return (
     <div
-      ref={canvasMountRef}
+      ref={mountRef}
       data-testid="particle-self-canvas"
-      aria-label="Interactive 3D Particle Self Portrait Canvas"
-      className="w-full h-full touch-pan-y"
+      aria-label="Interactive 3D Ink Particle Portrait"
+      className="h-full w-full touch-pan-y"
     />
   );
 };

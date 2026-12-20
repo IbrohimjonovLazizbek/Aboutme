@@ -1,7 +1,5 @@
 export type ParticleMorphMode = 'bust' | 'neural' | 'architecture' | 'wave';
 
-export type ScatterAnimationType = 'fluid' | 'vortex' | 'pulse' | 'cascade';
-
 export const ALL_MORPH_MODES: ParticleMorphMode[] = [
   'bust',
   'neural',
@@ -9,64 +7,21 @@ export const ALL_MORPH_MODES: ParticleMorphMode[] = [
   'wave',
 ];
 
-export const ALL_SCATTER_ANIMATION_TYPES: ScatterAnimationType[] = [
-  'fluid',
-  'vortex',
-  'pulse',
-  'cascade',
-];
-
-export const SCATTER_ANIMATION_LABELS: Record<ScatterAnimationType, string> = {
-  fluid: 'Fluid Curl',
-  vortex: 'Vortex Spiral',
-  pulse: 'Quantum Pulse',
-  cascade: 'Voxel Cascade',
+export const MORPH_MODE_LABELS: Record<ParticleMorphMode, string> = {
+  bust: 'Bust',
+  neural: 'Neural',
+  architecture: 'Grid',
+  wave: 'Wave',
 };
 
-export interface RandomParticlePreset {
-  morphMode: ParticleMorphMode;
-  scatterType: ScatterAnimationType;
-  dispersion: number;
-  seed: number;
-}
+export const STAGE_DEFAULT_MODES: Record<0 | 1 | 2 | 3, ParticleMorphMode> = {
+  0: 'bust',
+  1: 'neural',
+  2: 'architecture',
+  3: 'wave',
+};
 
-/**
- * Generates a fresh random combination of 3D morphology (Bust / Neural / Voxel / Wave),
- * scatter animation style (Fluid / Vortex / Pulse / Cascade), scatter dispersion intensity,
- * and PRNG seed. When previous values are passed, guarantees a new distinct mode & scatter style.
- */
-export function pickRandomParticlePreset(
-  prevMode?: ParticleMorphMode,
-  prevScatterType?: ScatterAnimationType,
-  rng: () => number = Math.random
-): RandomParticlePreset {
-  const modeCandidates = prevMode
-    ? ALL_MORPH_MODES.filter((m) => m !== prevMode)
-    : ALL_MORPH_MODES;
-  const morphMode =
-    modeCandidates[Math.floor(rng() * modeCandidates.length)] || 'bust';
-
-  const scatterCandidates = prevScatterType
-    ? ALL_SCATTER_ANIMATION_TYPES.filter((s) => s !== prevScatterType)
-    : ALL_SCATTER_ANIMATION_TYPES;
-  const scatterType =
-    scatterCandidates[Math.floor(rng() * scatterCandidates.length)] || 'fluid';
-
-  // Keep bust crisp enough to admire facial details while letting neural/voxel/wave scatter more dynamically
-  const rawDispersion =
-    morphMode === 'bust' ? 0.02 + rng() * 0.24 : 0.06 + rng() * 0.52;
-  const dispersion = Math.round(rawDispersion * 50) / 50;
-  const seed = Math.floor(1000 + rng() * 98000);
-
-  return {
-    morphMode,
-    scatterType,
-    dispersion,
-    seed,
-  };
-}
-
-export type LightingPaletteId = 'ivory-indigo' | 'lime-obsidian' | 'monochrome-silver';
+export type LightingPaletteId = 'swiss-ink';
 
 export interface LightingPalette {
   id: LightingPaletteId;
@@ -78,369 +33,146 @@ export interface LightingPalette {
 }
 
 export const LIGHTING_PALETTES: Record<LightingPaletteId, LightingPalette> = {
-  'ivory-indigo': {
-    id: 'ivory-indigo',
-    label: 'Ivory & Periwinkle (Reference)',
-    warmHex: '#FFF8E1',
-    coolHex: '#C4B5FD',
-    coreHex: '#FFFFFF',
-    accentHex: '#E2FF32',
-  },
-  'lime-obsidian': {
-    id: 'lime-obsidian',
-    label: 'Electric Lime & Cobalt',
-    warmHex: '#E2FF32',
-    coolHex: '#93C5FD',
-    coreHex: '#F7FEE7',
-    accentHex: '#E2FF32',
-  },
-  'monochrome-silver': {
-    id: 'monochrome-silver',
-    label: 'Studio Silver & Slate',
-    warmHex: '#FFFFFF',
-    coolHex: '#CBD5E1',
-    coreHex: '#F8FAFC',
-    accentHex: '#F8FAFC',
+  'swiss-ink': {
+    id: 'swiss-ink',
+    label: 'Swiss Ink & Vermilion',
+    warmHex: '#141312',
+    coolHex: '#4f4b45',
+    coreHex: '#0a0a09',
+    accentHex: '#d9381e',
   },
 };
 
-export interface ProjectItem {
-  id: string;
+export interface TimelineEntry {
+  year: string;
+  institution: string;
+  location: string;
+  summary: string;
+}
+
+export interface ProjectEntry {
   index: string;
   title: string;
-  category: string;
-  year: string;
-  metrics: string;
   summary: string;
-  architectureNotes: string;
-  imageUrl: string;
-  featured?: boolean;
-  liveUrl?: string;
+  stack: string[];
+  href: string;
+  linkLabel: string;
+  external?: boolean;
 }
 
-export interface ExperienceItem {
-  id: string;
-  index: string;
-  role: string;
-  organization: string;
-  period: string;
-  location: string;
-  impact: string;
-}
-
-export interface MetricItem {
+export interface StackGroup {
   label: string;
-  value: string;
-  context: string;
-}
-
-export interface ActivityBarItem {
-  timeLabel: string;
-  purpleHeight: number; // 0 to 100
-  limeHeight: number; // 0 to 100
-}
-
-export interface ProgrammingLanguageItem {
-  id: string;
-  index: string;
-  name: string;
-  status: string;
-  proficiency: number; // 0 to 100
-  detail: string;
-  isLearning?: boolean;
+  items: string[];
 }
 
 export interface PersonalProfile {
-  brandWordmark: string;
-  heroGreetingPrefix: string;
-  heroPixelWord: string;
-  heroDisplayName: string;
   fullName: string;
-  roleTitle: string;
-  versionTag: string;
-  systemSubtitle: string;
-  statusListeningText: string;
-  heroStatementLine1: string;
-  heroStatementLine2: string;
-  heroStatementLine3: string;
-  memoryStageBadge: string;
-  memoryStageHeadline: string;
-  memoryStageSubtext: string;
-  goldenTimeTitle: string;
-  goldenTimeBadge: string;
-  goldenTimePercent: string;
-  goldenTimeSubtitle: string;
-  goldenTimeFootnote: string;
-  weeklyHandledSummary: string;
-  quietPlaceBadge: string;
-  quietPlaceHeadlineLine1: string;
-  quietPlaceHeadlineLine2: string;
+  displayFirst: string;
+  displayLast: string;
   location: string;
+  eyebrow: string;
+  introLine: string;
   email: string;
+  telegramHandle: string;
+  telegramUrl: string;
   githubHandle: string;
-  aboutHeadline: string;
-  aboutLead: string;
-  aboutBody: string;
-  disciplines: string[];
-  programmingLanguages: ProgrammingLanguageItem[];
-  activityBars: ActivityBarItem[];
-  metrics: MetricItem[];
-  projects: ProjectItem[];
-  experience: ExperienceItem[];
+  githubUrl: string;
+  timeline: TimelineEntry[];
+  projects: ProjectEntry[];
+  stackGroups: StackGroup[];
 }
 
-export const DEFAULT_LAZIZXON_PROFILE: PersonalProfile = {
-  brandWordmark: 'Lazizbek.OS',
-  heroGreetingPrefix: 'HELLO,',
-  heroPixelWord: "I'M",
-  heroDisplayName: 'LAZIZBEK',
-  fullName: 'Lazizbek Ibrohimjonov',
-  roleTitle: 'CS Student @ INHA University · Full-Stack Developer',
-  versionTag: 'CV Profile 2026',
-  systemSubtitle: 'Fergana (2023) · Int’l House (2025) · INHA Tashkent (2026)',
-  statusListeningText: 'Lazizbek · INHA University in Tashkent',
-  heroStatementLine1: 'Lazizbek engineers full-stack software',
-  heroStatementLine2: 'from Fergana (2023) to INHA Tashkent (2026).',
-  heroStatementLine3: 'JavaScript · Python · Full-Stack · C++ (Learning).',
-  memoryStageBadge: 'Academic & Engineering Roadmap · 2023 — 2026',
-  memoryStageHeadline:
-    'From Specialized School in Fergana (2023) to International House Tashkent (2025) and INHA University in Tashkent (2026).',
-  memoryStageSubtext:
-    'A progressive computer science journey across Uzbekistan—combining strong algorithmic foundations with JavaScript, Python, Full-Stack web engineering, and active C++ study.',
-  goldenTimeTitle: '4 Programming Languages & Core Stack',
-  goldenTimeBadge: '3 Proficient · 1 Learning',
-  goldenTimePercent: '4 Languages',
-  goldenTimeSubtitle: 'JavaScript, Python & Full-Stack + C++ in process of learning',
-  goldenTimeFootnote:
-    'Active Stack: JavaScript · Python · Full-Stack Development · C++ (In Process of Learning at INHA University)',
-  weeklyHandledSummary:
-    'Roadmap: 2023 Specialized School Fergana → 2025 Int’l House Tashkent → 2026 INHA University',
-  quietPlaceBadge: 'Lazizbek CV · Education & Programming Stack',
-  quietPlaceHeadlineLine1: '2023 Fergana · 2025 Int’l House · 2026 INHA Tashkent',
-  quietPlaceHeadlineLine2: 'JavaScript · Python · Full-Stack · C++ (In Process of Learning)',
-  location: 'jedi.uz · Fergana → Tashkent, Uzbekistan',
+export const PROFILE: PersonalProfile = {
+  fullName: 'Ibrohimjonov Lazizbek',
+  displayFirst: 'Ibrohimjonov',
+  displayLast: 'Lazizbek',
+  location: 'Tashkent, Uzbekistan',
+  eyebrow: '01 / INTRO · TASHKENT, UZBEKISTAN',
+  introLine:
+    'Computer Science student at INHA University in Tashkent. I build full-stack web apps and real-time 3D WebGL experiments.',
   email: 'ibrohimjonovlazizxon@gmail.com',
-  githubHandle: 'jedi.uz · github.com/lazizbek',
-  aboutHeadline:
-    'Computer Science student at INHA University in Tashkent with a proven roadmap from Fergana Specialized School and International House Tashkent.',
-  aboutLead:
-    'I am Lazizbek Ibrohimjonov—a software developer and Computer Science student whose academic roadmap spans entering the Specialized School in Fergana in 2023, studying at International House Tashkent in 2025, and entering INHA University in Tashkent in 2026.',
-  aboutBody:
-    'I build modern web applications and software systems using JavaScript, Python, and Full-Stack technologies, and I am currently in the process of learning C++ for high-performance systems and object-oriented programming.',
-  disciplines: [
-    'JavaScript (ES6+ / Modern Web)',
-    'Python Programming & Scripting',
-    'Full-Stack Web Development',
-    'C++ (In Process of Learning)',
-  ],
-  programmingLanguages: [
+  telegramHandle: '@Laz11zbek',
+  telegramUrl: 'https://t.me/Laz11zbek',
+  githubHandle: '@IbrohimjonovLazizbek',
+  githubUrl: 'https://github.com/IbrohimjonovLazizbek',
+  timeline: [
     {
-      id: 'lang-js',
-      index: '01',
-      name: 'JavaScript',
-      status: 'Proficient',
-      proficiency: 94,
-      detail: 'Interactive frontend apps, ES6+, TypeScript & real-time 3D WebGL UI',
-      isLearning: false,
+      year: '2023',
+      institution: 'Specialized School in Fergana',
+      location: 'Fergana',
+      summary:
+        'Started with math, algorithmic problem solving, and first projects in Python and JavaScript.',
     },
     {
-      id: 'lang-py',
-      index: '02',
-      name: 'Python',
-      status: 'Proficient',
-      proficiency: 92,
-      detail: 'Algorithms, backend logic, automation scripts & data processing',
-      isLearning: false,
+      year: '2025',
+      institution: 'International House Tashkent',
+      location: 'Tashkent',
+      summary:
+        'Moved to Tashkent for exact sciences and built practical full-stack web applications.',
     },
     {
-      id: 'lang-fs',
-      index: '03',
-      name: 'Full-Stack',
-      status: 'Proficient',
-      proficiency: 90,
-      detail: 'End-to-end React, Node.js, REST APIs & modern web architecture',
-      isLearning: false,
-    },
-    {
-      id: 'lang-cpp',
-      index: '04',
-      name: 'C++',
-      status: 'In Process of Learning',
-      proficiency: 58,
-      detail: 'Currently learning C++ — systems programming, memory & OOP at INHA University',
-      isLearning: true,
-    },
-  ],
-  activityBars: [
-    { timeLabel: '2023', purpleHeight: 62, limeHeight: 28 },
-    { timeLabel: '2025', purpleHeight: 82, limeHeight: 54 },
-    { timeLabel: '2026', purpleHeight: 96, limeHeight: 90 },
-    { timeLabel: 'JS/PY', purpleHeight: 94, limeHeight: 86 },
-    { timeLabel: 'STACK', purpleHeight: 90, limeHeight: 84 },
-    { timeLabel: 'C++', purpleHeight: 58, limeHeight: 76 },
-  ],
-  metrics: [
-    {
-      value: '2023',
-      label: 'Specialized School Fergana',
-      context: 'Entered Specialized School in Fergana — STEM & coding foundation',
-    },
-    {
-      value: '2025',
-      label: 'Int’l House Tashkent',
-      context: 'Entered as a student at International House Tashkent lyceum',
-    },
-    {
-      value: '2026',
-      label: 'INHA University Tashkent',
-      context: 'Entered INHA University in Tashkent — Computer Science & Engineering',
-    },
-    {
-      value: '4 Stack',
-      label: 'JS · Python · Full-Stack · C++',
-      context: '3 core languages/stacks mastered + C++ in process of learning',
+      year: '2026',
+      institution: 'INHA University in Tashkent',
+      location: 'Tashkent',
+      summary:
+        'Studying Computer Science & Engineering while shipping production web tools and learning C++.',
     },
   ],
   projects: [
     {
-      id: 'roadmap-2023-fergana',
-      index: '2023',
-      title: 'Specialized School in Fergana',
-      category: 'Milestone 01 · Entered in 2023',
-      year: '2023',
-      metrics: 'Fergana · STEM & Algorithms Track',
+      index: '01',
+      title: 'JEDI ERP',
       summary:
-        'Entered the Specialized School in Fergana in 2023, building a strong foundation in mathematics, analytical problem solving, and foundational programming.',
-      architectureNotes:
-        'Focused on Olympiad-style mathematics, logical reasoning, and early software development fundamentals that launched my computer science trajectory.',
-      imageUrl: '/src/assets/images/project_kinetic_typography_lab_1794291238948.jpg',
-      featured: false,
+        'Study-center and tuition management platform with admin, manager, teacher, and student portals.',
+      stack: ['Next.js', 'TypeScript', 'Prisma'],
+      href: '/login',
+      linkLabel: '/login →',
     },
     {
-      id: 'roadmap-2025-iht',
-      index: '2025',
-      title: 'International House Tashkent',
-      category: 'Milestone 02 · Student in 2025',
-      year: '2025',
-      metrics: 'Tashkent · Advanced Academic Lyceum',
+      index: '02',
+      title: 'myclass.uz',
       summary:
-        'Entered as a student at International House Tashkent in 2025, advancing in computer science, Python programming, JavaScript, and full-stack web projects.',
-      architectureNotes:
-        'Completed intensive coursework in exact sciences, English communication, and practical full-stack web engineering in Tashkent.',
-      imageUrl: '/src/assets/images/project_voxel_vision_engine_1794291236158.jpg',
-      featured: false,
+        'INHA course sync, marks tracking, live deadline countdowns, and Telegram notifications.',
+      stack: ['TypeScript', 'Cloudflare Workers', 'D1', 'KV'],
+      href: 'https://myclass.uz',
+      linkLabel: 'myclass.uz ↗',
+      external: true,
     },
     {
-      id: 'roadmap-2026-inha',
-      index: '2026',
-      title: 'INHA University in Tashkent',
-      category: 'Milestone 03 · Entered in 2026',
-      year: '2026',
-      metrics: 'Tashkent · Computer Science & Engineering',
+      index: '03',
+      title: 'TaskFlow',
       summary:
-        'Entered INHA University in Tashkent (IUT) in 2026 to pursue Computer Science & Engineering—combining JavaScript, Python, and Full-Stack development while actively learning C++.',
-      architectureNotes:
-        'Studying university-level software engineering, algorithms, object-oriented programming in C++, and scalable full-stack web systems.',
-      imageUrl: '/src/assets/images/project_neural_os_interface_1794291235511.jpg',
-      featured: true,
+        'Offline-first daily task manager, focus timer, and routines tracker with cloud sync.',
+      stack: ['JavaScript', 'PWA', 'Cloudflare D1'],
+      href: 'https://github.com/IbrohimjonovLazizbek/WorkFlow',
+      linkLabel: 'GitHub ↗',
+      external: true,
+    },
+    {
+      index: '04',
+      title: 'Cartographic Globe',
+      summary:
+        'Daylight WebGL Earth atlas with geodesic fiber corridors running on the main jedi.uz page.',
+      stack: ['Three.js', 'GLSL', 'WebGL'],
+      href: '/',
+      linkLabel: 'jedi.uz ←',
     },
   ],
-  experience: [
+  stackGroups: [
     {
-      id: 'exp-2023-fergana',
-      index: '2023',
-      role: 'Entered Specialized School in Fergana',
-      organization: 'Fergana School',
-      period: '2023 — 2025',
-      location: 'Fergana',
-      impact:
-        'Entered Specialized School in Fergana in 2023; mastered core mathematics, algorithmic problem-solving, and began programming with Python and JavaScript.',
+      label: 'Languages',
+      items: ['JavaScript / TypeScript', 'Python', 'SQL', 'C++ (learning)'],
     },
     {
-      id: 'exp-2025-iht',
-      index: '2025',
-      role: 'Student at International House Tashkent',
-      organization: 'Int’l House Tashkent',
-      period: '2025 — 2026',
-      location: 'Tashkent',
-      impact:
-        'Entered International House Tashkent in 2025; built full-stack web applications with JavaScript and Python while preparing for university computer science.',
+      label: 'Web & Backend',
+      items: ['Next.js', 'React', 'Cloudflare Workers / D1', 'Prisma', 'REST APIs'],
     },
     {
-      id: 'exp-2026-inha',
-      index: '2026',
-      role: 'Entered INHA University in Tashkent',
-      organization: 'INHA University',
-      period: '2026 — Present',
-      location: 'Tashkent',
-      impact:
-        'Entered INHA University in Tashkent in 2026; advancing in Full-Stack engineering, JavaScript, and Python while actively in the process of learning C++.',
+      label: 'Graphics & Tools',
+      items: ['Three.js', 'GLSL Shaders', 'Linux', 'Docker', 'Git'],
     },
   ],
 };
-
-export const KIN_REFERENCE_PROFILE: PersonalProfile = {
-  ...DEFAULT_LAZIZXON_PROFILE,
-  brandWordmark: 'Kin.OS',
-  heroGreetingPrefix: 'HELLO,',
-  heroPixelWord: "I'M",
-  heroDisplayName: 'KIN',
-  fullName: 'Kin Operating System',
-  roleTitle: 'On-Device Personal Intelligence',
-  versionTag: 'Kin OS 0.9',
-  systemSubtitle: 'on-device memory · private beta',
-  statusListeningText: 'Kin is listening',
-  heroStatementLine1: 'Kin is the operating system',
-  heroStatementLine2: 'that sees you.',
-  heroStatementLine3: 'It asks before it acts.',
-  memoryStageBadge: 'On-device · Memory',
-  memoryStageHeadline: 'Kin remembers every detail on-device so you never repeat yourself.',
-  goldenTimeTitle: 'Golden time',
-  goldenTimeBadge: 'Needs you · 3',
-  goldenTimePercent: '78%',
-  goldenTimeSubtitle: 'handled while you focused',
-  goldenTimeFootnote: '22% needed you · they wait for you at 9:30',
-  weeklyHandledSummary: '3,240 handled this week · 3 waiting for you',
-  quietPlaceBadge: 'Kin OS',
-  quietPlaceHeadlineLine1: 'Everything around you,',
-  quietPlaceHeadlineLine2: 'in one quiet place.',
-};
-
-export interface ProfileValidationResult {
-  valid: boolean;
-  errors: Record<string, string>;
-}
-
-export function validateProfileInput(input: {
-  fullName: string;
-  heroDisplayName: string;
-  roleTitle: string;
-  email: string;
-  aboutLead: string;
-}): ProfileValidationResult {
-  const errors: Record<string, string> = {};
-
-  if (!input.fullName || input.fullName.trim().length < 2) {
-    errors.fullName = 'Full name is required (at least 2 characters).';
-  }
-  if (!input.heroDisplayName || input.heroDisplayName.trim().length < 2) {
-    errors.heroDisplayName = 'Hero display name is required (e.g. LAZIZXON).';
-  }
-  if (!input.roleTitle || input.roleTitle.trim().length < 3) {
-    errors.roleTitle = 'Role title is required.';
-  }
-  if (!input.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) {
-    errors.email = 'Please enter a valid email address.';
-  }
-  if (!input.aboutLead || input.aboutLead.trim().length < 15) {
-    errors.aboutLead = 'About summary must be at least 15 characters.';
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
-  };
-}
 
 export interface ScrollStagePose {
   activeStage: 0 | 1 | 2 | 3;
@@ -450,7 +182,6 @@ export interface ScrollStagePose {
   bustRotY: number;
   bustRotX: number;
   cameraZ: number;
-  monolithFrameProgress: number;
 }
 
 /**
@@ -471,74 +202,65 @@ export function computeScrollCameraPose(
   const isPhone = viewportAspect < 0.82;
   const isTablet = viewportAspect >= 0.82 && viewportAspect < 1.22;
 
-  // Slightly bigger middle guy (closer cameraZ + 1.15x bust scale) while positioned lower so "HELLO, I'M LAZIZXON" at top is 100% unobstructed
-  const heroCamZ = isPhone ? 3.74 : isTablet ? 3.32 : 3.08;
-  const heroBustY = isPhone ? -0.56 : isTablet ? -0.68 : -0.78;
+  const heroCamZ = isPhone ? 3.85 : isTablet ? 3.4 : 3.15;
+  const heroBustY = isPhone ? -0.58 : isTablet ? -0.66 : -0.72;
 
-  // On phones, Stage 1 & Stage 2 frame the macro 3D voxel face in the upper viewport while cards dock below
-  const stage1TargetX = isPhone ? -0.14 : isTablet ? -0.42 : -0.64;
-  const stage1TargetY = isPhone ? 0.12 : isTablet ? -0.22 : -0.36;
-  const stage1CamZ = isPhone ? 2.36 : isTablet ? 2.02 : 1.76;
+  const stage1TargetX = isPhone ? 0 : isTablet ? -0.45 : -0.72;
+  const stage1TargetY = isPhone ? 0.34 : isTablet ? -0.14 : -0.22;
+  const stage1CamZ = isPhone ? 3.15 : isTablet ? 2.8 : 2.65;
 
-  const stage2TargetX = isPhone ? 0.14 : isTablet ? 0.42 : 0.64;
-  const stage2TargetY = isPhone ? 0.12 : isTablet ? -0.22 : -0.34;
-  const stage2CamZ = isPhone ? 2.32 : isTablet ? 1.98 : 1.72;
+  const stage2TargetX = isPhone ? 0 : isTablet ? 0.45 : 0.72;
+  const stage2TargetY = isPhone ? 0.34 : isTablet ? -0.14 : -0.20;
+  const stage2CamZ = isPhone ? 3.25 : isTablet ? 2.95 : 2.85;
 
-  const stage3TargetY = isPhone ? -0.22 : isTablet ? -0.34 : -0.42;
-  const stage3CamZ = isPhone ? 3.95 : isTablet ? 3.65 : 3.45;
+  const stage3TargetY = isPhone ? 0.32 : isTablet ? -0.16 : -0.24;
+  const stage3CamZ = isPhone ? 3.65 : isTablet ? 3.35 : 3.25;
 
-  if (p < 0.24) {
-    const t = smooth(Math.min(1, p / 0.24));
+  if (p < 0.25) {
+    const t = smooth(Math.min(1, p / 0.25));
     return {
       activeStage: 0,
-      bustX: 0 - t * (isPhone ? 0.03 : 0.06),
+      bustX: 0 - t * (isPhone ? 0 : 0.06),
       bustY: heroBustY,
       bustZ: 0,
-      bustRotY: -0.12 + t * 0.05,
+      bustRotY: -0.12 + t * 0.08,
       bustRotX: 0.02,
-      cameraZ: heroCamZ - t * 0.14,
-      monolithFrameProgress: 0,
+      cameraZ: heroCamZ - t * 0.10,
     };
   } else if (p < 0.5) {
-    // Settle into Macro Left Close-Up within the first 40% of Stage 1 and hold cleanly
-    const t = smooth(Math.min(1, (p - 0.24) / 0.1));
-    const startX = isPhone ? -0.03 : -0.06;
-    const startCamZ = heroCamZ - 0.14;
+    const t = smooth(Math.min(1, (p - 0.25) / 0.10));
+    const startX = isPhone ? 0 : -0.06;
+    const startCamZ = heroCamZ - 0.10;
     return {
       activeStage: 1,
       bustX: startX + t * (stage1TargetX - startX),
       bustY: heroBustY + t * (stage1TargetY - heroBustY),
-      bustZ: t * (isPhone ? 0.18 : 0.32),
-      bustRotY: -0.14 + t * 0.44, // turns right (+0.30) toward the Memory card
-      bustRotX: 0.02 - t * 0.05,
+      bustZ: t * (isPhone ? 0.0 : 0.12),
+      bustRotY: -0.04 + t * 0.36,
+      bustRotX: 0.02 - t * 0.04,
       cameraZ: startCamZ + t * (stage1CamZ - startCamZ),
-      monolithFrameProgress: 0,
     };
-  } else if (p < 0.76) {
-    // Settle into Macro Right Close-Up within the first 40% of Stage 2 and hold cleanly
-    const t = smooth(Math.min(1, (p - 0.5) / 0.1));
+  } else if (p < 0.75) {
+    const t = smooth(Math.min(1, (p - 0.5) / 0.10));
     return {
       activeStage: 2,
       bustX: stage1TargetX + t * (stage2TargetX - stage1TargetX),
       bustY: stage1TargetY + t * (stage2TargetY - stage1TargetY),
-      bustZ: (isPhone ? 0.18 : 0.32) - t * 0.02,
-      bustRotY: 0.3 - t * 0.64, // turns left (-0.34) showing sculpted voxel cheek/nose/lips
-      bustRotX: -0.03 + t * 0.01,
+      bustZ: (isPhone ? 0.0 : 0.12) * (1 - t),
+      bustRotY: 0.32 - t * 0.62,
+      bustRotX: -0.02 + t * 0.04,
       cameraZ: stage1CamZ + t * (stage2CamZ - stage1CamZ),
-      monolithFrameProgress: 0,
     };
   } else {
-    // Settle into Framed Monolith Window within the first 40% of Stage 3
-    const t = smooth(Math.min(1, (p - 0.76) / 0.1));
+    const t = smooth(Math.min(1, (p - 0.75) / 0.10));
     return {
       activeStage: 3,
-      bustX: stage2TargetX * (1 - t), // returns to 0.0 center
+      bustX: stage2TargetX * (1 - t),
       bustY: stage2TargetY + t * (stage3TargetY - stage2TargetY),
-      bustZ: (isPhone ? 0.16 : 0.3) * (1 - t),
-      bustRotY: -0.34 + t * 0.2, // settles at -0.14
-      bustRotX: -0.02 * (1 - t),
+      bustZ: 0,
+      bustRotY: -0.30 + t * 0.18,
+      bustRotX: 0.02 * (1 - t),
       cameraZ: stage2CamZ + t * (stage3CamZ - stage2CamZ),
-      monolithFrameProgress: t,
     };
   }
 }
@@ -576,7 +298,7 @@ export interface ParticleCloudBuffers {
  */
 export function generateParticleSelfBuffers(
   count: number,
-  palette: LightingPalette = LIGHTING_PALETTES['ivory-indigo'],
+  palette: LightingPalette = LIGHTING_PALETTES['swiss-ink'],
   seed = 1337
 ): ParticleCloudBuffers {
   const rand = createSeededRandom(seed);
@@ -598,9 +320,10 @@ export function generateParticleSelfBuffers(
     ];
   };
 
-  const [warmR, warmG, warmB] = parseHexRGB(palette.warmHex);
-  const [coolR, coolG, coolB] = parseHexRGB(palette.coolHex);
+  const [inkR, inkG, inkB] = parseHexRGB(palette.warmHex);
+  const [graphR, graphG, graphB] = parseHexRGB(palette.coolHex);
   const [coreR, coreG, coreB] = parseHexRGB(palette.coreHex);
+  const [accR, accG, accB] = parseHexRGB(palette.accentHex);
 
   const gaussian = (x: number, mu: number, sigma: number) => {
     const d = (x - mu) / sigma;
@@ -1045,29 +768,32 @@ export function generateParticleSelfBuffers(
     wavePositions[i3 + 1] = wy;
     wavePositions[i3 + 2] = wz;
 
-    // --- SCULPTURAL DUAL-TEMPERATURE VERTEX COLORING ---
-    // Protruding anatomical features (nose bridge/tip, brow, eyelids, cheekbones, lips, chin, ear helix, clavicles)
-    // glow in pure warm ivory-white; recessed contours (eye sockets, nose sidewalls, nostrils, mouth line, under-jaw)
-    // shade smoothly into cool sculptural periwinkle-slate so every human feature is clear without black holes!
-    const normX = Math.max(-1, Math.min(1, bx / 0.85));
-    const normY = Math.max(-1, Math.min(1, by / 0.95));
+    // --- SWISS INK & VERMILION VERTEX COLORING (FOR #f4f1ea PAPER) ---
+    // Deep contours & primary anatomical ridges render in rich charcoal/obsidian ink;
+    // softer outer volume fades to warm graphite; ~12% sparse contour particles carry Swiss Vermilion.
+    const ridgeMix = Math.min(1, Math.max(0, highlightWeight * 0.72 + (1 - shadowWeight) * 0.18));
+    const depthShade = Math.min(1, Math.max(0, shadowWeight * 0.8 + (1 - ridgeMix) * 0.45));
 
-    const directionalWarm = Math.max(0, Math.min(1, 0.52 + normX * 0.35 - normY * 0.10));
-    const warmBlend = Math.min(1, directionalWarm * 0.55 + highlightWeight * 0.65);
-    const coolBlend = 1.0 - warmBlend;
+    let rCol = coreR * (1 - depthShade) + graphR * depthShade;
+    let gCol = coreG * (1 - depthShade) + graphG * depthShade;
+    let bCol = coreB * (1 - depthShade) + graphB * depthShade;
 
-    // High-contrast sculptural luminance from 0.20 (in deep eye socket / nostril / mouth line / under-jaw) to 1.00 (on nose bridge / brow / eyelids / lips / ear helix)
-    const lum = Math.max(0.20, Math.min(1.0, 0.68 + highlightWeight * 0.42 - shadowWeight * 0.56));
+    rCol = rCol * 0.65 + inkR * 0.35;
+    gCol = gCol * 0.65 + inkG * 0.35;
+    bCol = bCol * 0.65 + inkB * 0.35;
 
-    const rCol = (warmR * warmBlend + coolR * coolBlend * 0.72 + coreR * highlightWeight * 0.32) * lum;
-    const gCol = (warmG * warmBlend + coolG * coolBlend * 0.76 + coreG * highlightWeight * 0.32) * lum;
-    const bCol = (warmB * warmBlend + coolB * coolBlend * 0.96 + coreB * highlightWeight * 0.32) * Math.min(1.0, lum * 1.08);
+    const isVermilionAccent = highlightWeight > 0.62 && (i % 8 === 0 || (u > 0.88 && i % 2 === 0));
+    if (isVermilionAccent) {
+      rCol = accR;
+      gCol = accG;
+      bCol = accB;
+    }
 
-    colors[i3] = Math.min(1, Math.max(0.18, rCol));
-    colors[i3 + 1] = Math.min(1, Math.max(0.20, gCol));
-    colors[i3 + 2] = Math.min(1, Math.max(0.28, bCol));
+    colors[i3] = Math.min(1, Math.max(0, rCol));
+    colors[i3 + 1] = Math.min(1, Math.max(0, gCol));
+    colors[i3 + 2] = Math.min(1, Math.max(0, bCol));
 
-    sizes[i] = (0.86 + rand() * 1.04) * Math.max(0.55, pointSizeScale);
+    sizes[i] = (0.78 + rand() * 0.92) * Math.max(0.55, pointSizeScale);
   }
 
   return {
@@ -1080,115 +806,4 @@ export function generateParticleSelfBuffers(
     sizes,
     phases,
   };
-}
-
-export interface AntigravityPromptOptions {
-  morphMode: ParticleMorphMode;
-  paletteId: LightingPaletteId;
-  particleDensity: number;
-  includeShaderCode: boolean;
-  includeScrollChoreography: boolean;
-  includePersonalData: boolean;
-}
-
-export function generateAntigravityPrompt(
-  profile: PersonalProfile,
-  options: AntigravityPromptOptions
-): string {
-  const palette = LIGHTING_PALETTES[options.paletteId] || LIGHTING_PALETTES['ivory-indigo'];
-  const sections: string[] = [];
-
-  sections.push(`# ANTIGRAVITY MASTER BUILD PROMPT — "PARTICLE SELF" FLUID 3D PERSONAL OS
-Target Reference: https://motionsites.ai/?prompt=particle-self
-Subject Identity: ${profile.fullName} (${profile.roleTitle})
-Primary Aesthetic: High-Definition Human Anatomical 3D Point-Cloud (Sculpted Nose, Ears, Eyes, Lips & Jawline) · 1.18x Larger Figure · Lowered Middle Guy Placement · Top-Visible Headline
-
----
-
-## 1. EXECUTIVE OVERVIEW & SCROLL-PINNED MAIN PAGE ARCHITECTURE
-Build a scroll-driven 3D personal operating system and portfolio for **${profile.fullName}** (${profile.brandWordmark}) where **all content and telemetry cards materialize directly on the pinned main-page 3D head stage** (\`min-h-[420vh]\` scroll container with a \`sticky top-0 h-[100dvh]\` viewport):
-1. **Stage 1 (0% – 24% Scroll — Top-Visible "HELLO, I'M ${profile.heroDisplayName}" Headline + Lowered, Slightly Larger Human Figure)**:
-   - Place the giant hybrid sans + pixel headline \`${profile.heroGreetingPrefix} ${profile.heroPixelWord} ${profile.heroDisplayName}\` near the top of the viewport (\`top: 13%\`, \`z-index: 25\`) so the entire headline sits cleanly above the 3D head and is **100% visible, bright, and unobstructed**.
-   - **Lowered Middle Guy Placement & 1.18x Larger Human Scale**: Scale the 3D human bust 1.18x larger (\`BUST_SCALE = 1.18\`, \`cameraZ = 3.08\`) while positioning him **lower on the main page (\`bustY = -0.78\` on desktop, \`-0.68\` on tablet, \`-0.56\` on phone)** so his crown stays below the top headline while his detailed human face, nose, ears, neck, and shoulders command the center stage.
-   - Bottom-left manifesto (\`${profile.versionTag} · ${profile.systemSubtitle}\`, "${profile.heroStatementLine1} ${profile.heroStatementLine2} ${profile.heroStatementLine3}").
-2. **Stage 2 (24% – 50% Scroll — Macro Left Fluid Voxel Face & On-Device Memory / Bio Cards)**:
-   - Camera zooms in (\`z = 1.76\`) and pans the sculpted 3D particle face to the left side of the viewport (or upper half on mobile portrait screens).
-   - Floating spatial cards materialize on the right side displaying **${profile.memoryStageBadge}** ("${profile.memoryStageHeadline}"), biography, and interactive engineering disciplines.
-3. **Stage 3 (50% – 76% Scroll — Macro Right Fluid Voxel Face & Left-Side Telemetry Widgets)**:
-   - The 3D particle face glides to the right side of the viewport (\`x = +0.64, rotY = -0.34\`).
-   - Two dark spatial telemetry cards appear on the left side:
-     - **Top-Left Activity & Career Bar Chart**: Purple (\`#A78BFA\`) and electric lime (\`#E2FF32\`) vertical bar chart (\`6 AM .. NOW\`, "${profile.weeklyHandledSummary}") + career timeline roles.
-     - **Bottom-Left "${profile.goldenTimeTitle}" Card**: \`${profile.goldenTimePercent}\` (${profile.goldenTimeSubtitle}) with a 40-bar purple-and-lime vertical tick matrix and Selected Works quick-launch tiles.
-4. **Stage 4 (76% – 100% Scroll — "${profile.quietPlaceHeadlineLine1} ${profile.quietPlaceHeadlineLine2}" Framed Monolith Showcase)**:
-   - The outer viewport transitions to a stone-silver architectural frame (\`#A8A8B3\`) surrounding a centered dark rounded monolith screen (\`rounded-[28px] bg-[#050505]\`) housing the 3D particle bust, Selected Works cards, and the Antigravity Prompt Studio trigger.`);
-
-  if (options.includeShaderCode) {
-    sections.push(`## 2. PURE VOLUMETRIC FLUID POINT-CLOUD & HUMAN ANATOMY SPECIFICATION
-- **Pure White Volumetric Cloud (NO Black Mannequin Inside) (\`THREE.Points\` + \`THREE.BufferGeometry\`)**:
-   - Vertex Count: \`${options.particleDensity}\` luminous particles distributed via Golden-Ratio Fibonacci scanlines across a classical Loomis human head (1:1.50 width-to-height ratio), sculpted left/right ears, slender sternocleidomastoid neck, and broad shoulders.
-   - **High-Definition Human Facial Anatomy**: Use analytical surface-normal shading and gradient-ascent ridge clustering to sculpt a pronounced **dorsal nose bridge, pronasale nose tip, alar nostril wings, superciliary eyebrow arches, recessed orbital eye sockets, upper/lower almond eyelid folds, cheekbones, philtrum, Cupid's bow lips, chiseled jawline, and detailed left/right ears (helix rim, antihelix, tragus, concha bowl, earlobe)**.
-   - **Zero Internal Black Mannequin or Dark Holes**: Do NOT place any black spheres, cylinders, or solid mannequin occlusion meshes inside the white particles, and avoid \`1/dist\` radial repulsion holes.
-- **Fluid-Style 3D Harmonic Wave Animation**:
-   - Animate every particle continuously using a 3D multi-frequency harmonic curl/wave field (\`sin(y * 4.4 - t * 2.4 + phase)\`, \`cos(x * 4.0 + t * 2.0 + phase)\`, \`sin((x + z) * 3.4 - t * 2.2)\`) with feature-preserving wave dampening on facial landmarks (nose, eyes, lips, ears) so the particles flow like living liquid light while keeping human facial anatomy razor-sharp.
-- Default Active Morphology: \`${options.morphMode.toUpperCase()}\` across 4 interactive morph states (\`01. Identity Bust\`, \`02. Neural Cortex\`, \`03. Architecture Grid\`, and \`04. Signal Wave\`).
-- Dual-Temperature Directional Vertex Lighting (${palette.label}):
-  - Warm Key Highlight (Bottom-Right & Front): \`${palette.warmHex}\`
-  - Cool Rim Fill (Top-Left & Back): \`${palette.coolHex}\`
-  - Volumetric Core Glow: \`${palette.coreHex}\``);
-  }
-
-  if (options.includeScrollChoreography) {
-    sections.push(`## 3. SCROLL-DRIVEN CHOREOGRAPHY, FRAMER MOTION ENTRANCES & BOTTOM DOCK
-- **Viewport Entrance Animations (\`motion/react\`)**:
-  - Animate stage cards, telemetry widgets, 4-column proof metrics, Bento project cards, and timeline rows using \`whileInView={{ opacity: 1, y: 0 }}\` and stage-driven \`AnimatePresence\` transitions from \`initial={{ opacity: 0, y: 24 }}\`.
-  - Use compositor-only properties (\`opacity\`, \`transform\`) with smooth settling curves (\`ease: [0.16, 1, 0.3, 1]\`, \`duration: 0.65\`), staggered child delays (\`staggerChildren: 0.1\`), and full \`useReducedMotion()\` compliance.
-- **Collapsible Bottom Control Dock**:
-  - Pin a compact horizontal control bar at \`bottom: 20px; left: 50%; transform: translateX(-50%)\` with stage jump pills, morph state buttons, dispersion slider, palette switcher, and a \`Hide Controls (H)\` zen toggle.`);
-  }
-
-  if (options.includePersonalData) {
-    const projectsFormatted = profile.projects
-      .map(
-        (p) =>
-          `  - **${p.index}. ${p.title}** (${p.category} · ${p.year} · ${p.metrics}): ${p.summary}`
-      )
-      .join('\n');
-
-    const expFormatted = profile.experience
-      .map(
-        (e) =>
-          `  - **${e.index}. ${e.role} — ${e.organization}** (${e.period} · ${e.location}): ${e.impact}`
-      )
-      .join('\n');
-
-    const metricsFormatted = profile.metrics
-      .map((m) => `  - **${m.value}** ${m.label} — ${m.context}`)
-      .join('\n');
-
-    sections.push(`## 4. PERSONAL INFORMATION & CONTENT PAYLOAD (SEED DATA)
-- **Full Name**: ${profile.fullName}
-- **Hero Display Name**: ${profile.heroDisplayName}
-- **Role / Title**: ${profile.roleTitle}
-- **Location**: ${profile.location}
-- **Contact Email**: ${profile.email}
-- **GitHub / Portfolio Link**: ${profile.githubHandle}
-- **About Headline**: ${profile.aboutHeadline}
-- **About Narrative**:
-  "${profile.aboutLead} ${profile.aboutBody}"
-- **Core Disciplines**: ${profile.disciplines.join(' · ')}
-- **Key Proof Metrics**:
-${metricsFormatted}
-- **Selected Works (Bento Showcase)**:
-${projectsFormatted}
-- **Experience Timeline**:
-${expFormatted}`);
-  }
-
-  sections.push(`## 5. DESIGN & CODE QUALITY CONSTRAINTS FOR ANTIGRAVITY
-- Use React 19, TypeScript, Tailwind CSS, \`motion/react\`, and Three.js (\`three\`).
-- Maintain strict 60-30-10 color discipline: 60% obsidian canvas (\`#050505\`), 30% structural zinc/charcoal surfaces (\`#0F0F12\`, hairline borders \`rgba(255,255,255,0.08)\`), 10% high-contrast warm ivory (\`${palette.warmHex}\`) & electric lime (\`${palette.accentHex}\`) accents.
-- Render all static metadata as clean unboxed text separated by middle dots (\`·\`)—never wrap static tags or dates in rounded pill badges.
-- Ensure every button, stage selector, morph selector, project card, and customizer form has a complete working handler.`);
-
-  return sections.join('\n\n');
 }
