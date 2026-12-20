@@ -133,27 +133,22 @@ export default function App() {
                     </h1>
                   </div>
 
-                  <div className="pointer-events-auto mx-auto flex w-full max-w-[560px] flex-col items-center gap-3 text-center">
-                    <div className="swiss-panel px-4 py-3 sm:px-5 sm:py-3.5">
-                      <p className="text-[14px] leading-relaxed text-[#4a4742] sm:text-[15px]">
-                        {PROFILE.introLine}
-                      </p>
-                      <div className="mt-3 flex flex-wrap items-center justify-center gap-3 border-t border-[#111110]/12 pt-2.5">
-                        <button
-                          type="button"
-                          onClick={() => jumpToStage(1)}
-                          className="font-mono-swiss cursor-pointer text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#111110] transition-colors hover:text-[#d9381e]"
-                        >
-                          01 → 04 Scroll to explore ↓
-                        </button>
-                        <span className="text-[#111110]/25" aria-hidden="true">·</span>
-                        <a
-                          href="/"
-                          className="font-mono-swiss text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#4a4742] transition-colors hover:text-[#d9381e]"
-                        >
-                          Globe View ←
-                        </a>
-                      </div>
+                  <div className="pointer-events-auto mx-auto flex justify-center text-center">
+                    <div className="swiss-panel flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => jumpToStage(1)}
+                        className="font-mono-swiss cursor-pointer text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#111110] transition-colors hover:text-[#d9381e]"
+                      >
+                        01 → 04 Scroll to explore ↓
+                      </button>
+                      <span className="hidden text-[#111110]/25 sm:inline" aria-hidden="true">·</span>
+                      <a
+                        href="/"
+                        className="font-mono-swiss text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#4a4742] transition-colors hover:text-[#d9381e]"
+                      >
+                        Globe View ←
+                      </a>
                     </div>
                   </div>
                 </section>

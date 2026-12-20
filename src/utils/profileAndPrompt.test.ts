@@ -73,6 +73,7 @@ test('PROFILE contains honest timeline, shipped work, C++ learning status, and z
   assert.ok(!/\bcv\b/i.test(serialized));
   assert.ok(!serialized.includes('Lazizbek.OS'));
   assert.ok(!serialized.includes('Antigravity'));
+  assert.ok(!serialized.includes('real-time 3D WebGL experiments'));
 
   for (const stage of [0, 1, 2, 3] as const) {
     assert.ok(ALL_MORPH_MODES.includes(STAGE_DEFAULT_MODES[stage]));

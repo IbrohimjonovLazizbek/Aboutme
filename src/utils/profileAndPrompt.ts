@@ -71,7 +71,6 @@ export interface PersonalProfile {
   displayLast: string;
   location: string;
   eyebrow: string;
-  introLine: string;
   email: string;
   telegramHandle: string;
   telegramUrl: string;
@@ -88,8 +87,6 @@ export const PROFILE: PersonalProfile = {
   displayLast: 'Lazizbek',
   location: 'Tashkent, Uzbekistan',
   eyebrow: '01 / INTRO · TASHKENT, UZBEKISTAN',
-  introLine:
-    'Computer Science student at INHA University in Tashkent. I build full-stack web apps and real-time 3D WebGL experiments.',
   email: 'ibrohimjonovlazizxon@gmail.com',
   telegramHandle: '@Laz11zbek',
   telegramUrl: 'https://t.me/Laz11zbek',
